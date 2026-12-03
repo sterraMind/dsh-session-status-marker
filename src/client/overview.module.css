@@ -176,10 +176,11 @@
 
 .configRow {
   display: flex;
-  align-items: baseline;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 6px 8px;
+  gap: 4px 12px;
+  padding: 8px;
   border-radius: var(--dsw-radius-sm);
 }
 
@@ -187,13 +188,31 @@
   background: var(--dsw-alias-interactive-bg-hover);
 }
 
+/* Key block: the profile spelling plus its default, on one line when the
+ * panel is wide and wrapping to two lines when it is not. `min-width: 0`
+ * lets the block shrink instead of pushing the value off the row. */
 .configKey {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+  margin: 0;
   font-family: var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   font-size: 12px;
   color: var(--dsw-alias-label-primary);
+}
+
+.configKeyName {
+  overflow-wrap: anywhere;
+  font-weight: var(--dsw-font-weight-medium, 500);
+}
+
+.configDefault {
+  font-family: var(--dsw-font-sans, system-ui, sans-serif);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
 }
 
 .configValue {
@@ -202,6 +221,75 @@
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--dsw-alias-label-secondary);
+}
+
+/* Editable control and its save button, kept together on the right side of
+ * the key/value line. The row wraps the whole group instead of shrinking the
+ * input below a usable width on a narrow settings panel. */
+.configControl {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.configInput {
+  width: 140px;
+  max-width: 100%;
+}
+
+.configSwitch {
+  flex: 0 0 auto;
+}
+
+/* Meaning of the option, on its own full-width line under the key/value
+ * pair: the longest description is three clauses, so it must wrap rather
+ * than compete with the key for horizontal room. */
+.configDesc {
+  flex: 1 1 100%;
+  min-width: 0;
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+  overflow-wrap: anywhere;
+}
+
+/* Per-row write feedback: saving/saved/restart-required are informational;
+ * a rejection is an error and keeps the server's own message. */
+.configStatus {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
+}
+
+.configError {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-state-error-primary);
+  overflow-wrap: anywhere;
+}
+
+/* Read-only/unavailable banner above the list. It keeps the same layer as the
+ * list itself so it reads as part of the panel, not as a separate alert box. */
+.configNotice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-layer-2);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
 }
 
 .configHint {

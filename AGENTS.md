@@ -18,7 +18,7 @@
 | 1 | `pnpm install --ignore-scripts --store-dir "<workspace>/.pnpm-store" --node-linker=hoisted` | Node 24.9 以上、pnpm；本机 npm 日志目录权限不足，这三个参数不能省 | 无报错退出，`node_modules` 就位 |
 | 2 | `pnpm run typecheck` | 已完成第 1 步 | EXIT=0，无类型错误 |
 | 3 | `pnpm run build` | 已完成第 1 步 | EXIT=0，`lib/*.js` 与 `lib/client.js` 均已更新 |
-| 4 | `pnpm run test` | 已完成第 1 步 | EXIT=0，当前基线 223 项测试 / 50 套件全绿 |
+| 4 | `pnpm run test` | 已完成第 1 步 | EXIT=0，当前基线 285 项测试 / 60 套件全绿 |
 | 5 | `pnpm pack` | 第 2、3、4 步全过 | 产出 `dsh-session-status-marker-<版本>.tgz`，把文件名与字节数写进发布记录，不写进本文件 |
 | 6 | `dsh plugin --profile <name> add ./dsh-session-status-marker-<版本>.tgz` | 已有一个独立 profile，不要在正在用的 GUI profile 上装 | `dsh --profile <name> --dump-config` 显示 `application: applied` |
 | 7 | 真实页面验收：`pnpm pack` → scp 到 dev4090 → 停 3099 端口进程 → `dsh plugin add` → 刷新页面 → 读 `getBoundingClientRect()` 并截图 | 改过 `src/client/` 才需要；远程 Edge 需带 hover 模拟参数 | 几何与截图断言逐项通过，截图路径写进 `docs/acceptance-and-regression.md` |
@@ -87,4 +87,4 @@ docs/              调研、架构、计划、验收、发布与项目记忆
 - 决策沿革与取舍理由：`docs/project-memory.md` §2。
 - 实现顺序、中途纠正与已知限制：`docs/implementation-plan.md` §2、§3。
 - 发布记录与当前版本状态：`docs/release-process.md` §10；真实页面验收记录：`docs/acceptance-and-regression.md` §3。
-- 一句话现状：当前版本 1.3.1-rc.5（预版本，待用户真机验收）；Phase 1 到 19 的编年史在 `docs/research/20-phase-chronology.md`，本文件不再重复。
+- 一句话现状：当前版本 1.4.0-rc.1（预版本，配置页可编辑表单与备注上限运行时读取；1.3.1-rc.5 的桌面真机验收仍未完成）；Phase 1 到 19 的编年史在 `docs/research/20-phase-chronology.md`，本文件不再重复。

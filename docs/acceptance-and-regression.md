@@ -643,3 +643,18 @@ rc.2 在 dev4090 真实页面上暴露两个缺陷：看板所有条目标题显
 三条踩坑记录：运行中的 Host 不会重读 `marks` 目录（`packages/storage/storage-domain/src/index.ts:119` 的 `DomainFacility.open()` 只在启动时 `loadAll()` 一次，storage 目录内没有任何文件监听），外部写的标记文件在运行期间查不到，必须停掉旧进程用同一 `DSH_HOME` 重起；`source=auto` 且插入时间距今超过 `DEFAULT_AUTO_EXPIRE_MS`（86,400,000 毫秒）的行会被 `isAutoMarkExpired` 丢弃；悬停卡必须用真实指针移动并等一秒以上，页面内合成 `PointerEvent` 不触发。
 
 门禁：`pnpm run typecheck`、`pnpm run build` 退出码 0；`pnpm run test` 实跑 223 项测试 / 50 个套件全部通过。
+
+### 3.33 1.4.0-rc.1 配置页真实页面验收（隔离实例，2026-12-03）
+
+本轮在隔离 DSH 0.2.3-alpha.3 实例上验证「配置页可编辑表单 + 备注上限运行时读取」两项用户可感知改动，profile 是 `t5-verify-d`，端口 3196，被测包为 `.drafts/config-editor/verify/pkg/dsh-session-status-marker-1.3.1-rc.5.tgz`（202,051 字节，内容等价于本轮 `1.4.0-rc.1` 的代码基线，文件名沿用打包时的版本号）。原始证据在 `.drafts/config-editor/verify/report.json`、`.drafts/config-editor/verify/notes.md` 与 `.drafts/config-editor/verify/shots/`。
+
+| 判据 | 做法 | 实测结果 |
+|---|---|---|
+| 九项配置显示与控件 | 打开设置页「会话状态」→「配置」，逐项读键名、默认值、说明、当前值与控件类型 | 九项全部显示；`autoInfer`、`maxNoteLength` 标为必填；布尔项渲染开关，数字项渲染数字输入框加保存按钮 |
+| 保存生效 | `autoFallback` 改为关闭并保存，等待插件重启后刷新页面 | 保存后重载仍为关闭；页面在 3.5 秒内恢复可用 |
+| 备注上限运行时读取 | `maxNoteLength` 改为 50，保存并重载；在悬停卡、行内操作面板、右键菜单面板各写一条 70 字备注 | 三处显示均按 50 字截断，编辑框 `maxLength=50` |
+| 客户端校验 | 把 `maxNoteLength` 改成 0、`refreshIntervalMs` 改成 100，点保存 | 两个请求都没有发出 POST；页面显示保存失败提示，不发出非法值 |
+| 服务端拒绝 | 用本地桩把配置 POST 改成返回 409 | `role=alert` 显示服务端返回的 message，不进入「已保存」状态 |
+| 顺序项持久化 | `rowActionOrder` 改为 302，保存后重新 GET | 3.5 秒后返回 302，页面没有卡在加载中 |
+
+门禁：`pnpm run typecheck`、`pnpm run build` 退出码 0；`pnpm run test` 实跑 285 项测试 / 60 个套件全部通过（1.3.1-rc.5 为 223 项 / 50 个套件）。独立评审见 `.drafts/config-editor/review.md`，结论为通过。按发布政策，1.4.0-rc.1 只发预版本，正式版 1.4.0 等用户实际前端验收通过后发布。

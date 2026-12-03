@@ -90,19 +90,19 @@ describe('inferStatus', () => {
     expect(r).toBeNull()
   })
 
-  it('maps job/settled failed/killed → stopped/job-failed', () => {
-    const r = inferStatus({
-      type: 'job/settled',
-      seq: 7,
-      time: NOW,
-      data: { jobId: 'j2', owner: 'session', kind: 'bash', label: 'pnpm test', startedAt: 1, finishedAt: 2, status: 'failed', cause: 'producer', producerReported: true },
-    })
-    expect(r).toMatchObject({ status: 'stopped', autoReason: 'job-failed', subjectId: 'j2' })
+  it('does not infer session state from job/settled failed/killed', () => {
+    for (const status of ['failed', 'killed']) {
+      expect(inferStatus({
+        type: 'job/settled',
+        seq: 7,
+        time: NOW,
+        data: { jobId: 'j2', owner: 'session', kind: 'bash', label: 'pnpm test', startedAt: 1, finishedAt: 2, status, cause: 'producer', producerReported: true },
+      })).toBeNull()
+    }
   })
 
-  it('reads job/settled subject from jobId, not from a stale id field', () => {
-    const r = inferStatus({ type: 'job/settled', seq: 7, time: NOW, data: { id: 'j2', status: 'failed' } })
-    expect(r).toMatchObject({ status: 'stopped', autoReason: 'job-failed', subjectId: null })
+  it('does not infer a subject for job/settled events', () => {
+    expect(inferStatus({ type: 'job/settled', seq: 7, time: NOW, data: { id: 'j2', status: 'failed' } })).toBeNull()
   })
 
   it('maps goal/change blocked → blocked/goal-blocked', () => {
@@ -256,10 +256,10 @@ describe('observationOf', () => {
     }
   })
 
-  it('maps job/settled failed/killed and ignores other outcomes', () => {
+  it('observes nothing for job/settled outcomes', () => {
     const settled = (status) => observationOf({ type: 'job/settled', seq: 1, time: NOW, data: { jobId: 'j1', status } })
-    expect(settled('failed')).toEqual({ status: 'stopped', event: 'job/settled', atMs: NOW })
-    expect(settled('killed')).toEqual({ status: 'stopped', event: 'job/settled', atMs: NOW })
+    expect(settled('failed')).toBe(null)
+    expect(settled('killed')).toBe(null)
     expect(settled('completed')).toBe(null)
   })
 

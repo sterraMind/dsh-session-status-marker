@@ -1,6 +1,6 @@
 # 项目记忆 · dsh-session-status-marker
 
-> **文档版本**：v1.3.1-rc.5 · 2026-11-26（对应插件 1.3.1-rc.5）
+> **文档版本**：v1.4.0-rc.1 · 2026-12-03（对应插件 1.4.0-rc.1）
 
 > 本文件是「项目记忆」的落盘载体，供后续会话 / Agent 续接时读取。记录决策沿革、硬约束、已验证事实与教训；不放临时日志。与 `AGENTS.md`（standing orders）、`docs/architecture.md`（当前架构）、`docs/implementation-plan.md`（执行顺序）、`docs/acceptance-and-regression.md`（验收证据）分工明确。
 
@@ -172,3 +172,5 @@
 - **1.3.1-rc.1（2026-11-24）**：看板 8 秒超时的根因是请求内串行两批冷标题读取（4 秒 + 4 秒）。修复改为「请求零外部读取 + 后台单飞刷新 + 2 秒等待上限 + 每次最多 24 条冷标题 + 60 秒标题缓存 + `AbortSignal`」。教训 56：上游 `listSessions`、授权与 `readSession` 都是串行全量遍历且无缓存（discussion #8631），任何把这类调用放在 HTTP 请求等待路径上的设计，在大会话目录下必然超时；调大超时参数只是掩盖，必须改成「内存快照 + 后台刷新」。
 
 - **1.3.1-rc.5（预版本，2026-11-26）**：修四处真机可见问题。①浅色主题悬停卡白底白字——根因是 1.1.2 至 1.3.1-rc.4 用 `[class*='card']:has([data-status-slot])` 把宿主卡表面别名 `--dsw-alias-hovercard-bg` 重绘成 `--dsw-alias-bg-layer-2`（浅色主题下白），而宿主行文字固定近白；官方这张卡在两套配色下都取 `rgb(44,44,46)`、设计文档写明「该表面在两套配色中均保持深色」。rc.5 起不再重绘表面与宿主行文字，`:has` 块只留 `cursor: default`，插件文字读 `--dsw-alias-hovercard-label-*` 兜底 `--dsw-static-neutral-bluish-*`（教训 27）。②设置页看板大量「未命名会话」——宿主 `cachedSnapshot(meta)` 只接受能见证日志生命周期的完整会话头，插件原只传 `{ id }`；改为保留完整会话头并用完整 meta 查询，217 条标记里 216 条可见证、170 条取到标题。③卡内八格提示从原生 `title=` 换成宿主 `Tooltip`（`side="bottom"`、400 毫秒），气泡落在格子下方。④设置页看板离开分节再回来时不再整页停在「加载中」：最后一次成功的数据保留在客户端内存里，重挂载先用缓存渲染、再在后台刷新，首次加载用看板区域内的占位条。隔离实例浅色实测：卡片 `cardBg rgb(44,44,46)`、`hoverTitle rgb(255,255,255)` 14px/20px、八格同一行 22×22、气泡底距格 8px、13px/20px、内边距 `3px 7px`、圆角 8px；截图 `.drafts/shots/rc5-{card,tip}-{light,dark}.png`。`typecheck`、`build` 退出码 0，208 项测试 / 47 套件全绿（1.3.1-rc.3 为 196/45）。按发布政策只发预版本，待用户真机验收后转正。详见 `docs/acceptance-and-regression.md` §3.31。
+
+- **1.4.0-rc.1（预版本，2026-12-03）**：配置页从只读列表改成可编辑表单。Host 新增 `GET/POST /api/session-status-marker.config`，写入走宿主 `configEditor.edit`，九项白名单、类型与下限校验齐全；Client 设置页「会话状态」→「配置」逐项显示键名、默认值、当前值、说明与控件，保存前做客户端校验，保存后按 200–600 毫秒抖动间隔重试 GET 复核。备注上限从写死 64 改为运行时读取 `maxNoteLength`，悬停卡、行内操作面板与右键菜单面板共用同一逻辑；`job/settled` 的 `failed`/`killed` 不再把会话标成已停止，旧的 `job-failed` 自动行在 state/list/overview 里隐藏。`typecheck`/`build` EXIT=0，285 项测试 / 60 套件全绿。隔离 DSH 0.2.3-alpha.3（profile `t5-verify-d`、端口 3196）真实页面验收通过，证据见 `docs/acceptance-and-regression.md` §3.33 与 `.drafts/config-editor/verify/`。独立评审通过（`.drafts/config-editor/review.md`）。发布政策：只发预版本，正式版 1.4.0 等用户实际前端验收通过后发布。

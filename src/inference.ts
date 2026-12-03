@@ -129,13 +129,6 @@ export function inferStatus(observation: InferenceObservation): InferenceResult 
       if (!hasPending) return null
       return { status: 'todo', autoReason: 'tool-write-todo', subjectId: stringField(observation.data, 'callId') ?? null, note: null }
     }
-    case 'job/settled': {
-      // `JobSettledData extends JobRegisteredData`, whose identifier field is
-      // `jobId` — reading `id` would silently never match a real event.
-      const status = stringField(observation.data, 'status')
-      if (status !== 'failed' && status !== 'killed') return null
-      return { status: 'stopped', autoReason: 'job-failed', subjectId: stringField(observation.data, 'jobId') ?? null, note: null }
-    }
     case 'goal/change': {
       // The phase lives on the nested snapshot (`GoalSnapshotChangeMeta.goal`),
       // and only a `block` operation reports a blocked goal.
@@ -169,15 +162,10 @@ export function observationOf(event: InferenceObservation): ObservedSnapshot | n
       const kind = turnEndKind(event.data)
       if (kind === 'blocked') return { status: 'blocked', event: 'turn/end', atMs: event.time }
       if (kind === 'aborted' || kind === 'error') return { status: 'stopped', event: 'turn/end', atMs: event.time }
+      if (kind === 'completed') return { status: 'feedback', event: 'turn/end', atMs: event.time }
       // `interrupted` and `forked` are synthesized at crash recovery and say
       // nothing about where a live turn stands, so they observe nothing.
-      if (kind === 'completed') return { status: 'feedback', event: 'turn/end', atMs: event.time }
       return null
-    }
-    case 'job/settled': {
-      const status = stringField(event.data, 'status')
-      if (status !== 'failed' && status !== 'killed') return null
-      return { status: 'stopped', event: 'job/settled', atMs: event.time }
     }
     case 'goal/change': {
       if (stringField(event.data, 'operation') !== 'block') return null
@@ -365,7 +353,7 @@ export function inferFallback(observation: FallbackObservation): FallbackResult 
  * turn's `turn/end`, so a session does not get stuck on `todo` after its turn
  * closes. It owns only the `fallback-*` codes it writes; it never touches an
  * explicit (`manual` / `agent`) mark, a mark the inference layer produced
- * (`turn-interrupted`, `job-failed`, …), or an identical fallback row it
+  * (`turn-interrupted`, …), or an identical fallback row it
  * already wrote.
  */
 export function shouldApplyFallback(current: MarkRecord | null, proposed: FallbackResult): boolean {
@@ -378,4 +366,18 @@ export function shouldApplyFallback(current: MarkRecord | null, proposed: Fallba
   // Identical terminal row: leave it (idempotent). A different terminal
   // fallback state is a rare transition and is not forced.
   return current.status !== proposed.status || current.autoReason !== proposed.autoReason
+}
+
+/**
+ * Whether a stored row is a legacy `job-failed` automatic mark.
+ *
+ * Job lifecycle is not session state: a background command that failed or was
+ * killed does not stop the session. Earlier plugin versions wrote this pair,
+ * and existing stores may still contain the row, so the schema keeps reading
+ * it. The read paths treat the row as absent instead of showing "stopped".
+ * @param mark - stored mark row.
+ * @returns whether the row is the legacy job-failed automatic mark.
+ */
+export function isLegacyJobFailedMark(mark: MarkRecord): boolean {
+  return mark.source === 'auto' && mark.autoReason === 'job-failed'
 }

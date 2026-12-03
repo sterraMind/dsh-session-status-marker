@@ -25,7 +25,7 @@ import css from './hover.module.css'
 import type { PropsRuntime, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
-import { STATUS_VALUES, STATUS_META, MARKER_MUTATE_ROUTE, DEFAULT_MAX_NOTE_LENGTH } from '../contracts.js'
+import { STATUS_VALUES, STATUS_META, MARKER_MUTATE_ROUTE, DEFAULT_MAX_NOTE_LENGTH, CLIENT_CONFIG_GLOBAL } from '../contracts.js'
 import type { MarkRecord, StatusEnum } from '../contracts.js'
 import { NS } from './locales.js'
 import { ICONS } from './icons.js'
@@ -35,6 +35,22 @@ import { useCardCopyGuard } from './copyGuard.js'
 import { useCardEditLock } from './cardLock.js'
 
 export type HoverProps = PropsRuntime<'sidebar.session.row.hover'> & PropsLocale<typeof NS>
+
+/**
+ * Effective note ceiling the Host injected, or the shipped default.
+ *
+ * Reads the same page global the settings tab shows, so raising
+ * `maxNoteLength` in the profile widens the hover-card note display and the
+ * edit box together. A Host that predates the key (or a malformed global)
+ * falls back to `DEFAULT_MAX_NOTE_LENGTH`, so the card still works.
+ */
+function getMaxNoteLength(): number {
+  const injected = (globalThis as { [CLIENT_CONFIG_GLOBAL]?: { effective?: unknown } })[CLIENT_CONFIG_GLOBAL]
+  const effective = injected?.effective
+  if (typeof effective !== 'object' || effective === null) return DEFAULT_MAX_NOTE_LENGTH
+  const value = (effective as Record<string, unknown>).maxNoteLength
+  return typeof value === 'number' && Number.isFinite(value) && value >= 1 ? value : DEFAULT_MAX_NOTE_LENGTH
+}
 
 async function postMutate(body: unknown): Promise<unknown> {
   const resp = await fetch(MARKER_MUTATE_ROUTE, {
@@ -128,6 +144,7 @@ export function SessionStatusHover({ sessionId, t }: HoverProps) {
   if (error) return <div ref={rootRef} className={css.root} data-mark="error" {...slotAnchor} {...guard}>{error}</div>
 
   const meta = mark ? STATUS_META[mark.status] : null
+  const maxNoteLength = getMaxNoteLength()
   // The eight cells stay visible for marked and unmarked sessions alike. Making
   // the user open a picker first added a step to every change; showing the cells
   // directly lets one click switch status, and the active cell marks the current
@@ -147,7 +164,7 @@ export function SessionStatusHover({ sessionId, t }: HoverProps) {
               ? t('hover.agent', { status: t(meta!.labelKey) })
               : t('hover.manual', { status: t(meta!.labelKey) })}
       </div>
-      {mark?.note && !editing && <div className={css.note}>{t('hover.note', { note: mark.note.slice(0, 64) })}</div>}
+      {mark?.note && !editing && <div className={css.note}>{t('hover.note', { note: mark.note.slice(0, maxNoteLength) })}</div>}
       {/* One bubble for the whole rail: it is anchored to the 190px grid and
        * stays centered there, so moving across the eight 22px cells only swaps
        * the text. Per-cell bubbles travelled with the pointer in 24px steps and
@@ -201,7 +218,7 @@ export function SessionStatusHover({ sessionId, t }: HoverProps) {
             ref={inputRef}
             className={css.noteInput}
             value={draft}
-            maxLength={DEFAULT_MAX_NOTE_LENGTH}
+            maxLength={maxNoteLength}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
               stop(event)

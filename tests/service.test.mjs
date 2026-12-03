@@ -8,6 +8,7 @@
 import { describe, it, expect, beforeEach } from './vitest-shim.mjs'
 import { Service } from '@deepseek-ai/cordis'
 import { SessionStatusService, Config } from '../lib/service.js'
+import { isLegacyJobFailedMark } from '../lib/inference.js'
 
 /** Minimal in-memory KvTable satisfying the storage-domain contract. */
 function makeTable() {
@@ -99,6 +100,18 @@ describe('SessionStatusService storage', () => {
     await svc.putMark(svc.explicitRow('s2', 'done', null, null))
     expect([...svc.listAll()].length).toBe(2)
   })
+
+  it('keeps legacy job-failed rows readable as raw storage but hidden from effectiveMark', async () => {
+    const row = {
+      version: 1, insertedAtMs: 100, seq: 0, sessionId: 'legacy', status: 'stopped', source: 'auto',
+      subjectId: 'job-1', autoReason: 'job-failed', note: null,
+      observedStatus: null, observedEvent: null, observedAtMs: null,
+    }
+    await svc.putMark(row)
+    expect(svc.getMark('legacy')).toBe(row)
+    expect(isLegacyJobFailedMark(row)).toBe(true)
+    expect(await svc.effectiveMark('legacy')).toBeNull()
+  })
 })
 
 describe('SessionStatusService exact routes', () => {
@@ -121,6 +134,18 @@ describe('SessionStatusService exact routes', () => {
     const route = routes.find((r) => r.path.endsWith('.state'))
     const res = await route.fetch(new Request('http://x/api/session-status-marker.state?sessionId=s1'))
     expect(await res.json()).toMatchObject({ sessionId: 's1', mark: { status: 'review' } })
+  })
+
+  it('state route hides a legacy job-failed auto row', async () => {
+    const { svc, routes } = await bootService()
+    await svc.putMark({
+      version: 1, insertedAtMs: 100, seq: 0, sessionId: 'legacy', status: 'stopped', source: 'auto',
+      subjectId: 'job-1', autoReason: 'job-failed', note: null,
+      observedStatus: null, observedEvent: null, observedAtMs: null,
+    })
+    const route = routes.find((r) => r.path.endsWith('.state'))
+    const res = await route.fetch(new Request('http://x/api/session-status-marker.state?sessionId=legacy'))
+    expect((await res.json()).mark).toBeNull()
   })
 
   it('list route reports the configured refresh cadence', async () => {
@@ -175,6 +200,17 @@ describe('SessionStatusService exact routes', () => {
     }))
     expect((await setRes.json()).ok).toBe(true)
     expect(svc.getMark('s1')?.status).toBe('done')
+
+    await svc.putMark({
+      version: 1, insertedAtMs: 200, seq: 1, sessionId: 'legacy', status: 'stopped', source: 'auto',
+      subjectId: 'job-1', autoReason: 'job-failed', note: null,
+      observedStatus: null, observedEvent: null, observedAtMs: null,
+    })
+    const listRes = await routes.find((r) => r.path.endsWith('.list'))
+      .fetch(new Request('http://x/api/session-status-marker.list'))
+    const listBody = await listRes.json()
+    expect(listBody.marks.map((row) => row.sessionId)).toEqual(['s1'])
+    expect(listBody.marks[0].autoReason).toBeNull()
 
     const clearRes = await mutate.fetch(new Request('http://x/api/session-status-marker.mutate', {
       method: 'POST',
@@ -284,6 +320,41 @@ describe('SessionStatusService observation layer', () => {
     const table = []
     injections[0](table, {})
     expect(table[0].value.effective.autoExpireMs).toBe(86_400_000)
+  })
+
+  it('does not create a legacy job-failed mark from job/settled events', async () => {
+    const { svc, listeners } = await bootService(true)
+    await svc.putMark(svc.explicitRow('s1', 'todo', null, null))
+    await listeners[0]({ id: 's1' }, { type: 'job/settled', seq: 2, time: 200, data: { jobId: 'job-1', status: 'killed' } })
+    await new Promise((r) => setTimeout(r, 0))
+    expect(svc.getMark('s1')).toMatchObject({ status: 'todo', source: 'manual' })
+    expect(await svc.effectiveMark('s1')).toMatchObject({ status: 'todo', source: 'manual' })
+  })
+
+  it('keeps manual stopped rows visible in effectiveMark, list, and overview', async () => {
+    const { svc, routes } = await bootService()
+    await svc.putMark(svc.explicitRow('manual-stopped', 'stopped', null, null))
+    await svc.putMark({
+      version: 1, insertedAtMs: 300, seq: 2, sessionId: 'legacy-stopped', status: 'stopped', source: 'auto',
+      subjectId: 'job-2', autoReason: 'job-failed', note: null,
+      observedStatus: null, observedEvent: null, observedAtMs: null,
+    })
+
+    expect(await svc.effectiveMark('manual-stopped')).toMatchObject({ status: 'stopped', source: 'manual' })
+    expect(await svc.effectiveMark('legacy-stopped')).toBeNull()
+
+    const listRes = await routes.find((r) => r.path.endsWith('.list'))
+      .fetch(new Request('http://x/api/session-status-marker.list'))
+    const listBody = await listRes.json()
+    expect(listBody.marks.map((row) => row.sessionId)).toEqual(['manual-stopped'])
+    expect(listBody.marks[0]).toMatchObject({ status: 'stopped', source: 'manual', autoReason: null })
+
+    const overviewRes = await routes.find((r) => r.path.endsWith('.overview'))
+      .fetch(new Request('http://x/api/session-status-marker.overview'))
+    const overviewBody = await overviewRes.json()
+    const stoppedGroup = overviewBody.groups.find((group) => group.status === 'stopped')
+    expect(stoppedGroup.entries.map((entry) => entry.sessionId)).toEqual(['manual-stopped'])
+    expect(overviewBody.totalMarked).toBe(1)
   })
 })
 

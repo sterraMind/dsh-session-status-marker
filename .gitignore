@@ -11,6 +11,10 @@ lib/
 # Subagent scratch artifacts (probes, launch scripts, remote inspectors)
 .scratch/
 
+# Local agent-team runtime state and editor/tool caches
+.agent-teams/
+.serena/
+
 # Official DSH source mirror used as the fact source (re-download with the URL in AGENTS.md)
 .research/
 

@@ -35,16 +35,16 @@
 
 ## 安装
 
-**从 npm 安装**（当前稳定版 1.3.0）：
+**从 npm 安装**（当前稳定版 1.3.0；npm 预发布标签尚未更新到 1.4.0-rc.1）：
 
 ```bash
 dsh plugin --profile desktop add dsh-session-status-marker
 ```
 
-**从 GitHub Release 安装**：到 <https://github.com/sterraMind/dsh-session-status-marker/releases> 下载 `dsh-session-status-marker-1.2.3.tgz`，然后：
+**从 GitHub Release 安装预版本**：到 <https://github.com/sterraMind/dsh-session-status-marker/releases> 下载 `dsh-session-status-marker-1.4.0-rc.1.tgz`，然后：
 
 ```bash
-dsh plugin --profile desktop add ./dsh-session-status-marker-1.2.3.tgz
+dsh plugin --profile desktop add ./dsh-session-status-marker-1.4.0-rc.1.tgz
 ```
 
 > 桌面端（DSH 0.2.2-rc.3）从旧版本升级时请先 `dsh plugin --profile desktop remove dsh-session-status-marker` 再安装，走全新安装路径才能把插件写入 profile 的启用列表；装完在插件页点「立即启用」。
@@ -59,19 +59,23 @@ dsh --profile desktop --dump-config   # 输出里应出现 session-status-marker
 
 ## 配置
 
-在 profile 的 `cordis.patch.yml` 里写配置。前三项必填，其余有默认值可以省略：
+打开 DeepSeek Harness 设置页的「会话状态」→「配置」，可以直接修改九项配置。每项都显示默认值和含义说明；必填项会标为「无默认（必填）」。布尔项用开关，数字项填写后点保存。非法值会在客户端被拦下，不会发到后端。保存后插件可能重启一次，页面会重新读取配置并确认生效。
 
-```yaml
-- id: session-status-marker
-  name: dsh-session-status-marker
-  config:
-    autoInfer: true            # 是否允许 AI 自动推断状态
-    maxNoteLength: 200         # 备注最长字符数
-    autoExpireMs: 86400000     # 自动标记多久后过期（默认一天），0 表示不过期
-    refreshIntervalMs: 2000    # 浏览器多久读一次状态，最小 250
-    rowActionOrder: 300        # 会话行状态按钮的顺序，别的插件占用 300 时改大
-    menuItemOrder: 300         # 右键菜单里状态条目的顺序
-```
+九项配置是：
+
+| 配置项 | 默认值 | 作用 |
+| --- | --- | --- |
+| `autoInfer` | 必填 | 是否允许 AI 读取会话事件并自动推断状态 |
+| `autoFallback` | `true` | 没有标记时是否按回合状态补一个推断标记 |
+| `turnEndAwaitingAnswer` | `false` | 兜底关闭时，正常结束的回合是否标成等待回复 |
+| `maxNoteLength` | 必填 | 备注最长字符数，页面和 AI 工具都用这个上限 |
+| `autoExpireMs` | `86400000` | 自动标记多久后不再显示；`0` 表示不过期 |
+| `refreshIntervalMs` | `2000` | 设置页多久读一次状态，最小 250 毫秒 |
+| `observationTtlMs` | `300000` | 系统观察多久后算过时；`0` 表示永不过期 |
+| `rowActionOrder` | `300` | 会话行状态按钮的排序，数字越小越靠前 |
+| `menuItemOrder` | `300` | 右键菜单里状态项的排序，数字越小越靠前 |
+
+如果配置编辑服务不可用，配置页会退回只读展示，并说明当前不能保存。
 
 悬停卡片里八个状态一直显示，点图标就能设置，已标记的会话会高亮当前状态。会话行末尾和右键菜单里也各有一个入口，不用打开悬停卡片也能改。行末尾入口排在官方的归档、置顶按钮之后；如果别的插件也用了这个顺序，改上面两个配置项错开即可。
 
@@ -91,7 +95,7 @@ dsh --profile desktop --dump-config   # 输出里应出现 session-status-marker
 
 ![简体中文下的会话状态总览面板](https://raw.githubusercontent.com/sterraMind/dsh-session-status-marker/main/docs/images/preview-2026-11-25/overview-zh-light.png)
 
-**插件配置页**：只读展示当前生效的配置项，带说明。
+**插件配置页**：截图来自 1.4.0-rc.1 之前的只读版本，当前版本可以直接编辑这些配置项，并显示默认值、当前值与逐项说明。
 
 ![简体中文下的插件配置页](https://raw.githubusercontent.com/sterraMind/dsh-session-status-marker/main/docs/images/preview-2026-11-25/config-zh-light.png)
 
@@ -130,7 +134,7 @@ dsh --profile desktop --dump-config   # 输出里应出现 session-status-marker
 ```bash
 pnpm run typecheck     # 类型检查
 pnpm run build         # 编译 Host 与浏览器端产物
-pnpm run test          # 154 项测试
+pnpm run test          # 285 项测试
 pnpm pack              # 打包成 .tgz 压缩包
 ```
 

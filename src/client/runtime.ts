@@ -53,3 +53,6 @@ function readPositiveNumber(key: string, fallback: number): number {
 export function getObservationTtlMs(): number {
   return readPositiveNumber('observationTtlMs', DEFAULT_OBSERVATION_TTL_MS)
 }
+
+// getMaxNoteLength intentionally lives in StatusPicker.tsx and HoverCard.tsx,
+// because both callers need it but neither owns runtime.ts.

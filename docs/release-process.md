@@ -273,12 +273,12 @@ npm 走暂存发布流程，命令输出 `+ name@version` 只代表请求被接�
 
 ### 10.1 分发标签与版本
 
-下表于 2026-11-26 用 `npm view dsh-session-status-marker dist-tags` 核对。
+正式版本与 npm 标签于 2026-11-26 用 `npm view dsh-session-status-marker dist-tags` 核对；预发布标签于 2026-12-03 再次核对。
 
 | 分发标签 | 指向版本 | 状态 | 说明 |
 |---|---|---|---|
 | `latest` | 1.3.0 | 正式版 | 用户已在 2026-11-24 在 DSH 0.2.3-alpha.2 上实际验收，普通安装得到这个版本 |
-| `rc` | 1.3.1-rc.3 | 预发布 | 2026-11-26 上线前的最后一个已发布 rc；1.3.1-rc.5 的 npm 发布尚未完成，见 §10.4 |
+| `rc` | 1.3.1-rc.3 | 预发布 | 2026-12-03 核对；1.3.1-rc.5 与 1.4.0-rc.1 的 npm 发布尚未完成，见 §10.4 |
 | `next` | 未使用 | 保留 | 供实验性改动使用 |
 
 ### 10.2 下一次发布计划
@@ -318,13 +318,17 @@ npm 发布受阻的排查结论：
 
 桌面端的临时安装方式：npm 上还没有 1.3.1-rc.5，桌面 profile 暂以本地 tarball 钉入（`file:…/dsh-session-status-marker-1.3.1-rc.5.tgz`），产物三件套（`lib/client.js` 152,089 B、`lib/inference.js` 16,601 B、`lib/service.js` 64,343 B）与本仓库一致。
 
-### 10.4 已知的待办事项
+### 10.4 1.4.0-rc.1 预发布记录
+
+`1.4.0-rc.1`（2026-12-03）新增设置页可编辑表单，并修复 `job/settled` 误判和备注长度配置未应用的问题。提交、附注标签与 GitHub Release 的状态以本节后续更新为准；最终本地打包文件 `dsh-session-status-marker-1.4.0-rc.1.tgz` 为 202,775 字节，SHA-256 `CAA7385CB640FC84AD0E473392A2CD2411B641C290D05B633C419794000C6F1B`。真实页面验收记录见 `docs/acceptance-and-regression.md` §3.33。npm 发布尚未完成，`latest` 与 `rc` 标签均未因本版本变动。
+
+### 10.5 已知的待办事项
 
 - .github 目录尚不存在，Issue 模板与 Pull Request 模板属于待创建项。LICENSE（MIT）与 package.json 的 license 字段已于 2026-11-20 补齐，目录站提交所需的前置条件只剩 homepage 与模板。
 - 分发执行按 docs/distribution-plan.md 走：仓库话题已加，六个目录站与三个社区渠道待 1.3.1 转正后执行。
 - `CHANGELOG.md` 的「验证」「发布」两个标题需要在下次发布时按 §6.3 归并。
 - 提交信息风格不统一的历史记录不做回溯修改，新提交按 `CONTRIBUTING.md` 的提交规范执行。
-- 1.3.1-rc.5 的 npm 发布待交互式登录完成后补做；`1.3.1` 正式版仍待用户在桌面端实际验收通过后发布。
+- 1.3.1-rc.5 与 1.4.0-rc.1 的 npm 发布待用户恢复发布权限后补做；`1.3.1` 与 `1.4.0` 正式版均须等用户桌面端实际验收通过后发布。
 
 ---
 

@@ -40,10 +40,17 @@ describe('note editor', () => {
     expect(PICKER).toContain('publishLocalMark(sessionId')
   })
 
-  it('bounds the input with DEFAULT_MAX_NOTE_LENGTH and seeds it from the mark note', () => {
+  it('bounds the input with the runtime maxNoteLength and seeds it from the mark note', () => {
     expect(CONTRACTS).toContain('export const DEFAULT_MAX_NOTE_LENGTH = 200')
     expect(PICKER).toContain('DEFAULT_MAX_NOTE_LENGTH')
-    expect(PICKER).toContain('maxLength={DEFAULT_MAX_NOTE_LENGTH}')
+    expect(PICKER).toContain('maxLength={maxNoteLength}')
+    expect(PICKER).toContain('CLIENT_CONFIG_GLOBAL')
+    expect(PICKER).toContain('function getMaxNoteLength')
+    expect(PICKER).toContain('const maxNoteLength = getMaxNoteLength()')
+    expect(PICKER).toContain('mark.note.slice(0, maxNoteLength)')
+    expect(PICKER).toContain('.maxNoteLength')
+    expect(PICKER).toContain('Number.isFinite(value) && value >= 1')
+    expect(PICKER).not.toContain('slice(0, 64)')
     expect(PICKER).toContain("setDraft(mark?.note ?? '')")
   })
 
@@ -81,7 +88,7 @@ describe('hover card note editor', () => {
     expect(HOVER).toContain('css.noteInput')
     expect(HOVER).toContain('css.saveBtn')
     expect(HOVER).toContain('css.cancelBtn')
-    expect(HOVER).toContain('maxLength={DEFAULT_MAX_NOTE_LENGTH}')
+    expect(HOVER).toContain('maxLength={maxNoteLength}')
     expect(HOVER).toContain("t('hover.noteEdit')")
     expect(HOVER).toContain("t('hover.noteSave')")
     expect(HOVER).toContain("t('hover.noteCancel')")

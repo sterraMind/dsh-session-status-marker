@@ -1,6 +1,6 @@
 # Implementation Plan & Progress
 
-> **文档版本**：v1.0.2 · 2026-11-12（对应插件 1.0.2）
+> **文档版本**：v1.4.0-rc.1 · 2026-12-03（对应插件 1.4.0-rc.1）
 
 > 本文件记录「开发框架 → 实现逻辑 → 测试验收 → 回归」的实际执行顺序、每一步的证据与当前状态。选型依据与风险见 `docs/feasibility-and-risks.md`，架构见 `docs/architecture.md`。
 
@@ -55,3 +55,14 @@
 5. `cordis_inspect_query` 运行时自检未执行（属 Creator mode 能力）；替代证据是真实页面对三条 route 的直接调用与 GUI 交互，见 `docs/acceptance-and-regression.md` §3.4。
 6. TUI 端无 slot 体系，标记只能由 AI 工具写入并以文本呈现，需另做 UI 接入；桌面端与 Web 端共用同一套 slot UI。
 7. 真实页面上才暴露的三个缺陷（route 未注册、图标键不匹配、未标记会话无选择入口与图标 0×0）说明：只跑 typecheck 与 DOM 字符串断言不足以验收前端，必须读几何或截图。对应回归断言已加进 `tests/i18n.test.mjs` 与 `tests/theme.test.mjs`。
+
+## 5. 1.4.0-rc.1 的改动摘要（2026-12-03）
+
+- 设置页「会话状态」→「配置」从只读列表改为可编辑表单：九项配置分别显示键名、默认值、当前值、说明与控件；布尔项用开关，数字项用输入框加保存按钮。
+- Host 新增 `GET/POST /api/session-status-marker.config`：读取默认值、当前值、是否显式设置、类型、下限与说明键；写入只接受九项白名单字段，校验后通过宿主 `configEditor.edit` 落盘到当前 profile。
+- 保存流程：客户端先校验，非法值不发请求；POST 成功后重新 GET 复核，404 或 503 时按 200–600 毫秒抖动间隔重试最多五次，无法确认时显示「配置已提交，插件重启后生效」。
+- 备注上限从写死的 64 字符改为运行时读取 `maxNoteLength`，悬停卡、行内操作面板和右键菜单面板共用同一读取逻辑；缺失或非法时回落到 200。
+- `job/settled` 的 `failed` 与 `killed` 不再把会话标成「已停止」；旧版本留下的 `job-failed` 自动行仍能被存储层读出，但 `state`、`list`、`overview` 三条读路径把它当作不存在。
+- 验收：`typecheck`、`build`、285 项测试 / 60 套件全绿；隔离 DSH 0.2.3-alpha.3 实例（profile `t5-verify-d`、端口 3196）完成真实页面验收，证据在 `docs/acceptance-and-regression.md` §3.33 与 `.drafts/config-editor/verify/`。
+
+- 发布状态：本地版本与 GitHub 预发布目标为 `1.4.0-rc.1`；npm `rc` 标签仍指向 `1.3.1-rc.3`，本地包 SHA-256 为 `91639CE49A614560A4C4C7D0AF607AB8C8B6A93577FC0A222838A7C843316EA0`。发布记录见 `docs/release-process.md` §10.4。

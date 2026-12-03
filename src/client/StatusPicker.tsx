@@ -18,7 +18,7 @@ import type { SyntheticEvent } from 'react'
 import css from './action.module.css'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
-import { STATUS_VALUES, STATUS_META, MARKER_MUTATE_ROUTE, DEFAULT_MAX_NOTE_LENGTH, MARK_VERSION, isObservationOutdated } from '../contracts.js'
+import { STATUS_VALUES, STATUS_META, MARKER_MUTATE_ROUTE, DEFAULT_MAX_NOTE_LENGTH, MARK_VERSION, CLIENT_CONFIG_GLOBAL, isObservationOutdated } from '../contracts.js'
 import type { MarkRecord, SetMarkBody, StatusEnum } from '../contracts.js'
 import { NS } from './locales.js'
 import { getObservationTtlMs } from './runtime.js'
@@ -36,6 +36,23 @@ export type StatusPickerProps = PropsLocale<typeof NS> & {
   readonly itemRole?: 'menuitem'
   /** Render the current mark, its note and a clear action around the cells. */
   readonly showSummary?: boolean
+}
+
+/**
+ * Read the Host-injected `maxNoteLength` from the page global.
+ *
+ * Mirrors `HoverCard.getMaxNoteLength()` so the row-action and row-menu panels
+ * truncate and bound the note with the same runtime value the settings page
+ * writes. Falls back to `DEFAULT_MAX_NOTE_LENGTH` when the Host predates the
+ * key or the global carries a malformed value.
+ * @returns The effective note ceiling.
+ */
+function getMaxNoteLength(): number {
+  const injected = (globalThis as { [CLIENT_CONFIG_GLOBAL]?: { effective?: unknown } })[CLIENT_CONFIG_GLOBAL]
+  const effective = injected?.effective
+  if (typeof effective !== 'object' || effective === null) return DEFAULT_MAX_NOTE_LENGTH
+  const value = (effective as Record<string, unknown>).maxNoteLength
+  return typeof value === 'number' && Number.isFinite(value) && value >= 1 ? value : DEFAULT_MAX_NOTE_LENGTH
 }
 
 /**
@@ -227,12 +244,13 @@ export function StatusPicker({ sessionId, t, onPicked, itemRole, showSummary = f
    * or the mark's own status when the pointer sits between cells. */
   const tipStatus = hoveredStatus ?? mark?.status ?? null
   const tipLabel = tipStatus === null ? t('hover.empty') : t(STATUS_META[tipStatus].labelKey)
+  const maxNoteLength = getMaxNoteLength()
 
   return (
     <span className={showSummary ? css.panel : undefined} onClick={stop} onKeyDown={stop}>
       {summary !== null && <span className={css.panelSummary}>{summary}</span>}
       {showSummary && mark?.note && (
-        <span className={css.panelNote}>{t('hover.note', { note: mark.note.slice(0, 64) })}</span>
+        <span className={css.panelNote}>{t('hover.note', { note: mark.note.slice(0, maxNoteLength) })}</span>
       )}
       {showSummary && mark?.observedStatus != null && (() => {
         const stale = isObservationOutdated(mark.observedStatus, mark.observedAtMs, Date.now(), getObservationTtlMs())
@@ -313,7 +331,7 @@ export function StatusPicker({ sessionId, t, onPicked, itemRole, showSummary = f
             type="text"
             className={css.noteInput}
             value={draft}
-            maxLength={DEFAULT_MAX_NOTE_LENGTH}
+            maxLength={maxNoteLength}
             placeholder={t('hover.noteEdit')}
             aria-label={t('hover.noteEdit')}
             disabled={busy}
