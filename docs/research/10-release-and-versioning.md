@@ -2,7 +2,7 @@
 
 > 文档版本：v1.0.0 · 2026-11-20
 > 适用项目：`dsh-session-status-marker`（DeepSeek Harness 仓库外插件，发布到 npm 与 GitHub Releases）
-> 对应现状：`package.json:3` 的版本为 `1.2.3-rc.1`，`package.json:33` 的 `engines.dsh` 为 `>=0.2.2-rc.1 <0.3.0`，`AGENTS.md:68` 已写入发布政策
+> 对应现状：版本号以 `package.json` 为准，`engines.dsh` 与依赖区间按 `docs/release-process.md` §2.7 核对；发布政策见 `AGENTS.md`「必须遵守的规则」第 8 条及 `docs/release-process.md`
 > 资料依据：版本号与 dist-tag 规则以 semver.org、npm 官方文档、node-semver 官方 README 为准；提交与变更记录规则以 Conventional Commits 1.0.0 与 Keep a Changelog 1.1.0 为准；分支与评审规则引用 Git 官方文档、GitHub Docs、trunkbaseddevelopment.com、Google 工程实践与知名开源项目自身的贡献文档。社区二手文章一律不引用。
 
 ---
@@ -31,12 +31,14 @@
 
 ### 1.3 已发生事实的定位
 
+下表为本文 2026-11-20 调研时的历史快照，仅说明当时记录的证据位置，不代表当前版本或 npm 标签。当前状态见 `package.json` 与 `VERSION_STATUS.md`。
+
 | 事实 | 证据位置 |
 |---|---|
 | 版本号停在预发布 | `package.json:3` 的 `"version": "1.2.3-rc.1"` |
 | `engines.dsh` 已改为带预发布标志的比较器 | `package.json:33` 的 `">=0.2.2-rc.1 <0.3.0"` |
 | 预发布发布必须显式指定 tag | `CHANGELOG.md:22` 记录「npm 对预发布版本强制要求显式 `--tag`（不带 `--tag` 直接报错退出）」 |
-| 正式版须经用户验收 | `AGENTS.md:68` 的发布政策段落 |
+| 正式版须经用户验收 | `AGENTS.md`「必须遵守的规则」第 8 条 |
 | CHANGELOG 已采用 Keep a Changelog 版式 | `CHANGELOG.md:3` 声明格式参考 Keep a Changelog 中文版 |
 | git tag 与 Release 一一对应 | `git tag` 输出含 `v1.2.3-rc.1`、`v1.2.2`、`v1.2.1`、`v1.2.0` 等，与 CHANGELOG 版本小节同名 |
 
@@ -95,7 +97,7 @@
 
 **条文 A6：预发布优先级的比较规则。** 判定顺序是主版本号、次版本号、修订号逐项按数值比较，三者相同时再比较预发布标识。预发布标识按句点分段从左到右比较：只有数字的段按数值大小比较，含字母或连接号的段按 ASCII 顺序比较，数字段低于非数字段，前缀相同时段数多的更高。因此 `1.2.3-rc.1 < 1.2.3-rc.2 < 1.2.3-rc.10 < 1.2.3`，并且 `1.2.3-beta.2 < 1.2.3-rc.1`。SemVer 2.0.0 规范第 11 条给出的完整示例链是 `1.0.0-alpha < 1.0.0-alpha.1 < 1.0.0-alpha.beta < 1.0.0-beta < 1.0.0-beta.2 < 1.0.0-beta.11 < 1.0.0-rc.1 < 1.0.0`。
 
-**条文 A7：版本范围里预发布版本的匹配规则（本项目最关键的一条）。** npm 使用的 node-semver 规定：带预发布标识的版本只有在比较器集合中存在「主版本号、次版本号、修订号完全相同且自身带预发布标识」的比较器时，才可能满足该范围。因此 `engines.dsh` 写成 `>=0.2.2` 时，`0.2.2-rc.3` 不满足这个范围，安装会被判为不兼容。正确写法是 `>=0.2.2-rc.1 <0.3.0`，`package.json:33` 已经是这个写法。同样的规则适用于 `peerDependencies` 里九个 `@deepseek-ai/*` 区间（`package.json:42-49`）。
+**条文 A7：版本范围里预发布版本的匹配规则（本项目最关键的一条）。** npm 使用的 node-semver 规定：带预发布标识的版本只有在比较器集合中存在「主版本号、次版本号、修订号完全相同且自身带预发布标识」的比较器时，才可能满足该范围。因此 `engines.dsh` 写成 `>=0.2.2` 时，`0.2.2-rc.3` 不满足这个范围，安装会被判为不兼容。正确写法是 `>=0.2.2-rc.1 <0.3.0`。每次发布都应检查 `package.json` 的 `engines.dsh` 与八个 `@deepseek-ai/dsh-*` peer 区间；当前值以 `package.json` 为准。
 
 **条文 A8：build metadata 的用法。** `+` 之后的标识符在判断优先层级时被忽略，`1.2.3+build.7` 与 `1.2.3` 属于同一优先层级，两者只有 build metadata 不同。本项目据此确定三条用法：不用 build metadata 区分预发布与正式版；不用它表达兼容性；只在需要把构建来源写进版本串时附加，并且该字符串不得进入 dist-tag 判定，也不得进入 CHANGELOG 的版本小节标题。
 
@@ -106,8 +108,8 @@
 - Semantic Versioning 2.0.0 中文版给出三条递增规则与预发布、build metadata 的完整定义，第 9 条说明预发布标识的组成字符集，第 10 条说明 build metadata 在判断优先层级时可被忽略，第 11 条给出逐段比较的完整算法与示例链。
 - node-semver 官方 README 的 Prerelease Tags 段给出本条 A7 的原文规则，并举例说明 `>1.2.3-alpha.3` 这类范围的匹配行为。node-semver issue #123 记录了 `*` 范围与预发布版本的边界讨论，说明这条规则在 npm 生态里长期存在且被广泛依赖。
 - npm 官方 `package.json` 文档说明 `version` 字段必须能被 node-semver 解析，`engines` 字段用于声明运行环境范围。
-- 本项目的直接证据：1.2.0 把 `engines.dsh` 写成 `>=0.2.2`，DSH 预发布版 `0.2.2-rc.3` 装不上，1.2.1 才改回带预发布标志的写法（`AGENTS.md:109` 记录该次修复，`CHANGELOG.md` 1.2.1 小节有完整说明）。这条失败案例说明 A7 属于必须写进 checklist 的强制条文。
-- 另一次相关修正见 `AGENTS.md:68` 的加粗提示与 `AGENTS.md:107` 的 1.1.5 记录：`engines.dsh` 下限恢复为 `>=0.2.2-rc.1`，原因是侧栏徽标依赖 0.2.2-rc.1 才引入的槽位。
+- 本项目的直接证据：1.2.0 把 `engines.dsh` 写成 `>=0.2.2`，DSH 预发布版 `0.2.2-rc.3` 装不上，1.2.1 才改回带预发布标志的写法；`CHANGELOG.md` 1.2.1 小节有完整说明。这条失败案例说明 A7 属于必须写进 checklist 的强制条文。
+- 另一次相关修正记录在 `CHANGELOG.md` 1.1.5 小节：`engines.dsh` 下限恢复为 `>=0.2.2-rc.1`，原因是侧栏徽标依赖该版本引入的槽位。
 
 #### 3.1.3 本项目落地写法
 
@@ -125,7 +127,7 @@
 
 #### 3.2.1 结论条文
 
-**条文 B1：`latest` 的准入条件。** `latest` 只指向用户已在实际前端验收通过的稳定版。判定标准是用户在真实页面上确认功能可用，且验收记录写进 `docs/acceptance-and-regression.md`。当前 `latest` 指向 `1.2.2`，`1.2.3-rc.1` 挂在 `rc` 上。
+**条文 B1：`latest` 的准入条件。** `latest` 只指向用户已在实际前端验收通过的稳定版。判定标准是用户在真实页面上确认功能可用，且验收记录写进 `docs/acceptance-and-regression.md`。本段的历史 tag 示例以当时记录为准；当前指向见 `VERSION_STATUS.md`。
 
 **条文 B2：预发布的发布命令。** 预发布一律使用 `npm publish --tag rc`（实验性改动可用 `--tag next`）。从 npm 11 起，发布带预发布标识的版本必须显式指定 tag，未指定时命令直接报错退出。`CHANGELOG.md:22` 已记录本次实测结果。
 
@@ -143,7 +145,7 @@
 
 **条文 B7：deprecate 的范围写法要小心。** npm 官方文档说明，传给 `npm deprecate` 的 semver 范围会把预发布版本一起包含在内，`my-thing@1.x` 会连 `1.0.0-beta.0` 一起标记。本项目因此按具体版本号逐个标记。
 
-**条文 B8：发布后必须核对 dist-tag 状态。** npm 走 staged publishing，命令输出 `+ name@version` 只代表请求被接受，registry 先公开 `0.0.0-stage`，约 11 分钟后 `latest` 才切到真实版本（`AGENTS.md:68`）。发布后执行 `npm dist-tag ls dsh-session-status-marker` 核对三个 tag 各自指向的版本，核对结果写进 CHANGELOG 的发布段。
+**条文 B8：发布后必须核对 dist-tag 状态。** npm 走 staged publishing，命令输出 `+ name@version` 只代表请求被接受，registry 先公开 `0.0.0-stage`，约 11 分钟后 `latest` 才切到真实版本。发布后执行 `npm dist-tag ls dsh-session-status-marker` 核对三个 tag 各自指向的版本，核对结果写进发布记录与 `VERSION_STATUS.md`。
 
 **条文 B9：staged publishing 的批准动作。** 使用 staged publishing 时，`npm publish` 只是把包提交到暂存区，需要维护者在命令行或 npmjs.com 上通过 2FA 显式批准后才会进入正式 registry。发布记录里要区分「已提交暂存」与「已批准上线」两个状态。
 
@@ -154,7 +156,7 @@
 - npm `npm-deprecate` 官方文档说明 deprecate 会更新 registry 条目并给所有安装者显示警告，支持版本范围，且范围写法会包含预发布版本；把说明写成空字符串可以解除标记。
 - npm CLI 的 11.0.0 版本说明与 PR #7910（标题 `fix!: publishing prerelease requires explicit tag`）记录了「发布预发布版本必须显式指定 tag」这条破坏性变更。
 - npm staged publishing 官方文档说明暂存区与批准流程，批准动作需要人在场的 2FA。
-- 本项目的直接证据：1.2.0/1.2.1 在桌面端不可用，处置方式是 deprecate 加 `latest` 回指 1.1.6 加 GitHub Release 标 prerelease（`AGENTS.md:109`）；预发布与正式版同发 `latest` 导致用户误装，这条失败案例是 B1 与 B2 的来源。
+- 本项目的直接证据：1.2.0/1.2.1 在桌面端不可用，处置方式是 deprecate 加 `latest` 回指 1.1.6，并在 GitHub Release 标 prerelease；预发布与正式版同发 `latest` 导致用户误装，这条失败案例是 B1 与 B2 的来源。细节见 `CHANGELOG.md` 对应版本记录。
 
 ### 3.3 CHANGELOG 规范
 
@@ -253,7 +255,7 @@
 | 13 | 稳定版放行 | 只有第 11 步通过后，才允许把该版本作为稳定版（`latest` 指向它、Release 取消 prerelease） |
 | 14 | 未通过时的处置 | `npm deprecate` 该版本，`latest` 回指上一个稳定版，改发 `-rc.(N+1)` |
 
-**条文 E5：真实环境前端验收的判定标准。** 验收项必须写成可读出的观测值，禁止写「看起来正常」这类无法判定的描述。已有的合格写法包括：读 `getBoundingClientRect()` 确认触发按钮为 24×24、读 computed style 确认卡片背景在浅色主题下与深色主题下不相等、读页面内计数确认浮层数量为 1、点击后读状态确认未出现「已复制」。验收必须在真实页面上做，只跑 typecheck 与单元测试不算验收，原因是历史上出现过单元测试全绿但真实页面上图标尺寸为 0×0 的缺陷（`AGENTS.md:71` 记录该教训）。
+**条文 E5：真实环境前端验收的判定标准。** 验收项必须写成可读出的观测值，禁止写「看起来正常」这类无法判定的描述。已有的合格写法包括：读 `getBoundingClientRect()` 确认触发按钮为 24×24、读 computed style 确认卡片背景在浅色主题下与深色主题下不相等、读页面内计数确认浮层数量为 1、点击后读状态确认未出现「已复制」。验收必须在真实页面上做，只跑 typecheck 与单元测试不算验收，原因是单元测试曾全部通过但真实页面图标尺寸为 0×0；详见 `docs/acceptance-and-regression.md` 的历史记录。
 
 **条文 E6：预发布到稳定版的路径。** 用户验收前只发 `-rc.N`。用户验收通过后，把同一份代码的版本号去掉预发布标识（或按 A2/A3/A4 重新判定一次），发布稳定版并把 `latest` 指向它，同时把对应 GitHub Release 的 prerelease 标记去掉。验收不通过时递增 `N` 再发，已经发布的 `-rc.N` 不复用。
 
@@ -266,7 +268,7 @@
 - GitHub Docs 的 Managing releases 说明创建 Release 时可以选择已有 tag 或新建 tag，可以勾选「This is a prerelease」标记该版本尚未就绪，也可以选择是否设为 latest release。
 - React 官方版本策略与 `scripts/release/README.md` 说明稳定版走 semver，不稳定版本走独立的发布通道（canary、experimental），稳定版由人工从 canary 提升，这条实践与本项目的 `-rc.N` 到稳定版路径一致。
 - TypeScript 的发布流程文档说明每次发布依次经过 Beta、Release Candidate、Stable 三个阶段，破坏性变更尽量在 Beta 之前完成，RC 阶段只做缺陷修复，这条实践支撑 E6 里「预发布阶段只修缺陷」的做法。
-- 本项目的直接证据：1.2.0 与 1.2.1 在用户桌面端不可用，说明当时缺少真实环境验收这一步；`AGENTS.md:71` 的教训「只看 DOM 字符串会漏掉 0×0 布局缺陷」支撑 E5。
+- 本项目的直接证据：1.2.0 与 1.2.1 在用户桌面端不可用，说明当时缺少真实环境验收这一步；真实页面图标尺寸为 0×0 的教训支撑 E5，详见 `docs/acceptance-and-regression.md`。
 
 ### 3.6 协作规范
 
@@ -309,7 +311,7 @@
 - Scrum.org 对完成的定义的说明是：完成的定义描述增量达到产品质量标准时的状态，未满足完成的定义的条目不能被发布；完成的定义由团队共同写下并共同遵守。
 - Vue 官方贡献指南说明 PR 的接受范围：修复必须有清晰可复现的缺陷，新功能必须有明确且广泛适用的场景，纯风格重构不被接受。Vite 官方贡献指南说明依赖管理原则与提交前必须执行的构建与测试步骤。这两个项目的做法支撑 F5 与 F6 里「一个任务要有可验证的完成判据」。
 - pnpm 官方版本管理文档给出变更意图文件的做法：开发时用 `pnpm change` 记录本次改动影响哪些包、按什么级别递增、以及一段将进入 changelog 的说明，发布时一次性消费这些意图。本项目只有一个包，这套做法的价值在于「改动发生时就把 changelog 文案写好」，可以按需引入。
-- 本项目的直接证据：仓库当前没有 `.github` 目录，F1 与 F2 的模板文件属于待创建项；`AGENTS.md` 的架构约束段落是 F4 前三条的来源；`AGENTS.md:80-86` 的代码风格段落是 F6 第 1 条的来源。
+- 本项目的直接证据：仓库当前没有 `.github` 目录，F1 与 F2 的模板文件属于待创建项；项目架构与代码风格约束见 `AGENTS.md`「必须遵守的规则」及 `docs/architecture.md`。
 
 ---
 
