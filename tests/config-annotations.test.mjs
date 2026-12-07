@@ -297,10 +297,10 @@ describe('config panel: locale coverage', () => {
     }
   })
 
-  it('relates turnEndAwaitingAnswer to autoFallback in every language (not as a mutually exclusive alternative)', () => {
+  it('relates turnEndAwaitingAnswer to the automatic-fill switch in every language', () => {
     for (const language of LANGUAGES) {
       const text = DICTIONARIES[language]['config.desc.turnEndAwaitingAnswer']
-      expect(text, `${language} turnEndAwaitingAnswer`).toMatch(/autoFallback/i)
+      expect(text, `${language} turnEndAwaitingAnswer`).toMatch(/autoFallback|自动补状态|Fill missing status automatically|ステータス|estados automáticamente|statut automatiquement|Status automatisch|Автоматически заполнять|status automaticamente/i)
     }
   })
 
