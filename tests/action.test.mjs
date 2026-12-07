@@ -169,6 +169,14 @@ describe('build and locale coverage', () => {
     }
     expect(LOCALES).toContain('export const DICTIONARIES = { zh, en, ja, es, fr, de, ru, pt }')
   })
+
+  it('scopes a class followed by an attribute selector', () => {
+    // `scripts/build-client.mjs` hashes a class only when it is followed by
+    // `,{:.` or `[`. Attribute selectors such as `.menuTrigger[aria-expanded]`
+    // must be scoped, otherwise the rule never matches the hashed element.
+    expect(BUILD).toContain('[,{:.\\[')
+    expect(CSS).toContain(".menuTrigger[aria-expanded='true']")
+  })
 })
 
 describe('configurable slot orders', () => {

@@ -138,6 +138,14 @@
   outline: none;
 }
 
+/* Touch surfaces have no hover to reveal the pressed state
+ * (ui-attachment AttachmentRail.module.css:79-83). */
+@media (hover: none), (pointer: coarse) {
+  .menuTrigger:active {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
 .menuIcon {
   display: inline-flex;
   flex: none;
@@ -330,4 +338,11 @@
   padding: 4px 10px;
   color: var(--dsw-alias-state-error-primary);
   font-size: 11px;
+}
+
+/* iOS Safari zooms the visual viewport for a focused field under 16px. */
+@media (pointer: coarse) {
+  .noteInput {
+    font-size: 16px;
+  }
 }

@@ -298,3 +298,26 @@
   line-height: 18px;
   color: var(--dsw-alias-label-tertiary);
 }
+
+/* Narrow screens (official breakpoint `max-width: 767px`,
+ * ui-settings-general SettingsRoot.module.css:258): the settings panel's
+ * content column shrinks with the window, so the fixed 140px input would
+ * crowd the key/value row. Let the input fill its wrapping control group, and
+ * give the update-time column a wider cap so it stays whole while the title
+ * keeps shrinking (rowMain already carries min-width: 0). */
+@media (max-width: 767px) {
+  .configInput {
+    width: 100%;
+  }
+
+  .rowMeta {
+    max-width: 55%;
+  }
+}
+
+/* iOS Safari zooms the visual viewport for a focused field under 16px. */
+@media (pointer: coarse) {
+  .configInput {
+    font-size: 16px;
+  }
+}

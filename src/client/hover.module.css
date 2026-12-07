@@ -187,3 +187,11 @@
   border-bottom-color: var(--dsw-alias-hovercard-label-primary, var(--dsw-static-neutral-bluish-00));
 }
 
+/* iOS Safari zooms the visual viewport for a focused field under 16px. The
+ * input keeps the card's label color on both themes; only the size changes. */
+@media (pointer: coarse) {
+  .noteInput {
+    font-size: 16px;
+  }
+}
+

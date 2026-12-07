@@ -71,13 +71,13 @@ function compileTs(source, fileName) {
 
 /** Build a virtual CommonJS module for one CSS Module sheet. */
 function compileCss(source, file) {
-  const names = [...source.matchAll(/\.([\w-]+)(?=\s*[,{:.])/g)]
+  const names = [...source.matchAll(/\.([\w-]+)(?=\s*[,{:.\[])/g)]
     .map((m) => m[1])
     .filter((n) => /^[a-zA-Z]/.test(n))
   const map = Object.fromEntries([...new Set(names)].map((n) => [n, scope(file, n)]))
   let scoped = source
   for (const [local, hashed] of Object.entries(map)) {
-    scoped = scoped.replace(new RegExp('\\.' + local + '(?=[\\s,{:.])', 'g'), '.' + hashed)
+    scoped = scoped.replace(new RegExp('\\.' + local + '(?=[\\s,{:.\[])', 'g'), '.' + hashed)
   }
   const tagId = `${PLUGIN_ID}/${basename(file)}`
   return [
