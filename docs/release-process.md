@@ -1,6 +1,6 @@
 # 发布流程与版本协定 · dsh-session-status-marker
 
-> **文档版本**：v1.3.0 · 最后更新：2026-11-24（对应插件 1.3.0）
+> **文档版本**：v1.4.0 · 最后更新：2026-12-07（对应插件 1.4.0-rc.1）
 
 > 本文件规定本项目的版本号判定规则、npm 分发标签策略、GitHub Release 策略、标签命名规则、变更记录维护规则、分支与发布流程、发布门槛、回退与弃用处置。
 > 本文件与 `CONTRIBUTING.md`（协作规范）、`CHANGELOG.md`（变更记录）、`docs/acceptance-and-regression.md`（验收证据）配套使用。
@@ -320,13 +320,28 @@ npm 发布受阻的排查结论：
 
 ### 10.5 已知的待办事项
 
-- .github 目录尚不存在，Issue 模板与 Pull Request 模板属于待创建项。LICENSE（MIT）与 package.json 的 license 字段已于 2026-11-20 补齐，目录站提交所需的前置条件只剩 homepage 与模板。
+- `.github/workflows/` 已有 CI 与 Release 工作流；Issue 模板与 Pull Request 模板属于待创建项。LICENSE（MIT）与 package.json 的 license 字段已于 2026-11-20 补齐，目录站提交所需的前置条件只剩 homepage 与模板。
 - 分发执行按 docs/distribution-plan.md 走：仓库话题已加，六个目录站与三个社区渠道待 1.3.1 转正后执行。
 - `CHANGELOG.md` 的「验证」「发布」两个标题需要在下次发布时按 §6.3 归并。
 - 提交信息风格不统一的历史记录不做回溯修改，新提交按 `CONTRIBUTING.md` 的提交规范执行。
 - 1.3.1-rc.5 与 1.4.0-rc.1 的 npm 发布待用户恢复发布权限后补做；`1.3.1` 与 `1.4.0` 正式版均须等用户桌面端实际验收通过后发布。
 
 ---
+
+### 10.6 CI/CD 与发布凭据
+
+仓库使用两个 GitHub Actions 工作流：
+
+| 工作流 | 触发条件 | 作用 |
+|---|---|---|
+| `.github/workflows/ci.yml` | push 到 `main`、Pull Request | 固定 Node 与 pnpm 版本，执行 `pnpm install --frozen-lockfile`、`typecheck`、`build`、`test` |
+| `.github/workflows/release.yml` | GitHub Release 发布 | 校验标签与 `package.json` 版本一致，执行质量门，打包到 `$RUNNER_TEMP`，核对包名与版本，再用 npm Trusted Publishing 发布 |
+
+发布工作流使用 npm Trusted Publishing（OIDC），不在仓库里保存长期 npm 令牌。发布任务只声明 `id-token: write` 和 `contents: read`，并使用名为 `npm` 的 GitHub Environment。预发布版本自动使用 `rc` 分发标签，正式版本不指定标签，由 npm 写入 `latest`。
+
+启用这条路径前，需要在 npmjs.com 的包设置里把 Trusted Publisher 配置为：仓库所有者 `sterraMind`、仓库 `dsh-session-status-marker`、工作流文件 `.github/workflows/release.yml`、Environment `npm`，并允许 `npm publish`。GitHub 侧还要创建 `npm` Environment；如果希望正式发布前人工确认，可以为该 Environment 配置必需审阅人。
+
+如果 OIDC 暂时不可用，令牌的合适位置是 GitHub Environment `npm` 的 secret `NPM_TOKEN`，不要使用仓库级 secret，也不要把它写入脚本、文档或提交。本机草稿目录里的发布凭据文件仅保留在本机，不会被工作流读取，也不会提交。
 
 ## 11. 参考资料
 
