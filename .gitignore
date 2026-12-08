@@ -20,6 +20,8 @@ lib/
 
 # Packed artifacts
 *.tgz
+# 打包产物目录（历史：tgz 曾直接放在仓库根目录）
+dist/
 
 # Logs and OS noise
 *.log

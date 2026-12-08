@@ -200,7 +200,7 @@ npm 走暂存发布流程，命令输出 `+ name@version` 只代表请求被接�
 | 2 | 类型检查 | `pnpm run typecheck` 退出码为 0 |
 | 3 | 构建 | `pnpm run build` 退出码为 0，`lib/` 下产物重新生成 |
 | 4 | 单元测试 | `node --test --test-isolation=none tests/*.test.mjs` 全部通过，失败数为 0 |
-| 5 | 打包 | `pnpm pack` 生成 tgz，记录字节数 |
+| 5 | 打包 | `pnpm pack --out dist/%s-%v.tgz` 生成 dist/ 下的 tgz，记录字节数 |
 | 6 | 版本号对齐 | `package.json:3` 的版本与变更记录顶部版本小节标题一致 |
 | 7 | 依赖区间核对 | `engines.dsh` 与八个 `@deepseek-ai/dsh-*` 依赖的下限都带预发布标志，见 §2.7 |
 | 8 | 变更记录定稿 | 未发布段已改名为目标版本小节，六个分类按 §6.3 使用 |

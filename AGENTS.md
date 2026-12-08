@@ -16,9 +16,9 @@
 | 2 | `pnpm run typecheck` | 已完成第 1 步 | EXIT=0，无类型错误 |
 | 3 | `pnpm run build` | 已完成第 1 步 | EXIT=0，`lib/*.js` 与 `lib/client.js` 均已更新 |
 | 4 | `pnpm run test` | 已完成第 1 步 | EXIT=0，所有测试通过；测试数量以本次命令输出为准 |
-| 5 | `pnpm pack` | 第 2、3、4 步全过 | 产出 `dsh-session-status-marker-<版本>.tgz`，把文件名与字节数写进发布记录，不写进本文件 |
-| 6 | `dsh plugin --profile <name> add ./dsh-session-status-marker-<版本>.tgz` | 已有一个独立 profile，不要在正在用的 GUI profile 上装 | `dsh --profile <name> --dump-config` 显示 `application: applied` |
-| 7 | 真实页面验收：`pnpm pack` → scp 到 dev4090 → 确认端口占用与进程归属 → 向用户说明对象、影响、风险并取得同意后停止该进程 → `dsh plugin add` → 刷新页面 → 读 `getBoundingClientRect()` 并截图 | 改过 `src/client/` 才需要；远程 Edge 需带 hover 模拟参数；未获同意时改用不终止进程的验收方式 | 几何与截图断言逐项通过，截图路径写进 `docs/acceptance-and-regression.md` |
+| 5 | `pnpm pack --out dist/%s-%v.tgz` | 第 2、3、4 步全过 | 产出 `dist/dsh-session-status-marker-<版本>.tgz`（打包产物统一放 `dist/`），把文件名与字节数写进发布记录，不写进本文件 |
+| 6 | `dsh plugin --profile <name> add ./dist/dsh-session-status-marker-<版本>.tgz` | 已有一个独立 profile，不要在正在用的 GUI profile 上装 | `dsh --profile <name> --dump-config` 显示 `application: applied` |
+| 7 | 真实页面验收：`pnpm pack --out dist/%s-%v.tgz` → scp 到 dev4090 → 确认端口占用与进程归属 → 向用户说明对象、影响、风险并取得同意后停止该进程 → `dsh plugin add` → 刷新页面 → 读 `getBoundingClientRect()` 并截图 | 改过 `src/client/` 才需要；远程 Edge 需带 hover 模拟参数；未获同意时改用不终止进程的验收方式 | 几何与截图断言逐项通过，截图路径写进 `docs/acceptance-and-regression.md` |
 
 分层验证：改单个模块时跑第 2、4 步即可；收尾时第 2、3、4 步全跑；只有动了共享契约（`src/contracts.ts`、`src/types.ts`）才需要再补真实页面复核。
 

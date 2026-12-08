@@ -68,7 +68,7 @@ Windows 上部分命令会受到进程创建限制的影响。遇到下列现象
 | 运行单元测试 | `node --test --test-isolation=none tests/*.test.mjs` | 失败数为 0 |
 | 运行完整测试流程 | `pnpm run test` | 先构建再跑测试，失败数为 0 |
 | 监听模式跑测试 | `pnpm run test:watch` | 用于开发过程中反复执行 |
-| 打包 | `pnpm pack` | 生成 `dsh-session-status-marker-<版本>.tgz`，记录字节数 |
+| 打包 | `pnpm pack --out dist/%s-%v.tgz` | 生成 `dist/dsh-session-status-marker-<版本>.tgz`，记录字节数 |
 
 `pnpm run test` 依次执行三条命令：`tsc -p tsconfig.json`、`node scripts/build-client.mjs`、`node --test --test-isolation=none tests/*.test.mjs`（见 `package.json:27`）。只改文档时不需要执行构建。只改浏览器端代码时执行 `pnpm run build:client` 再运行测试即可。
 

@@ -135,7 +135,7 @@ dsh --profile desktop --dump-config   # 输出里应出现 session-status-marker
 pnpm run typecheck     # 类型检查
 pnpm run build         # 编译 Host 与浏览器端产物
 pnpm run test          # 285 项测试
-pnpm pack              # 打包成 .tgz 压缩包
+pnpm pack --out dist/%s-%v.tgz   # 打包成 dist/ 下的 .tgz 压缩包
 ```
 
 这个插件是独立安装包，不会改动 DeepSeek Harness 本身的代码。状态记录保存在 DeepSeek Harness 自己的数据目录里，不写进会话记录，所以既不占用对话上下文，也不会影响模型收到的内容。
