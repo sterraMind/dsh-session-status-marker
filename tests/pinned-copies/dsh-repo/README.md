@@ -1,4 +1,4 @@
-# dsh-repo 固定副本（测试夹具）
+# dsh-repo 官方源码固定副本
 
 这个目录存放从官方 DSH 源码镜像 `.research/dsh-repo/` 复制到仓库内的固定副本，
 让测试在没有镜像的 CI 环境里也能运行。`.research/` 整个目录被 `.gitignore` 排除，
