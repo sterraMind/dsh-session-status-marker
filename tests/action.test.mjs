@@ -21,9 +21,9 @@ const ROW = await readFile(join(ROOT, 'src', 'client', 'RowAction.tsx'), 'utf8')
 const MENU = await readFile(join(ROOT, 'src', 'client', 'MenuStatusItem.tsx'), 'utf8')
 const CSS = await readFile(join(ROOT, 'src', 'client', 'action.module.css'), 'utf8')
 // Pinned copy of the official DSH client index, kept in-repo so CI runs
-// without the gitignored .research mirror. Provenance: tests/pinned-copies/dsh-repo/README.md.
+// without the gitignored .research mirror. Provenance: tests/fixtures/dsh-repo/README.md.
 const OFFICIAL = await readFile(
-  join(ROOT, 'tests', 'pinned-copies', 'dsh-repo', 'packages', 'client', 'ui-workspace', 'src', 'client', 'index.ts'),
+  join(ROOT, 'tests', 'fixtures', 'dsh-repo', 'packages', 'client', 'ui-workspace', 'src', 'client', 'index.ts'),
   'utf8',
 )
 
