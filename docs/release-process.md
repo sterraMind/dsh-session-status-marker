@@ -1,6 +1,6 @@
 # 发布流程与版本协定 · dsh-session-status-marker
 
-> **文档版本**：v1.4.0 · 最后更新：2026-12-07（对应插件 1.4.0-rc.1）
+> **文档版本**：v1.4.0 · 最后更新：2026-12-09（对应插件 1.4.0-rc.1）
 
 > 本文件规定本项目的版本号判定规则、npm 分发标签策略、GitHub Release 策略、标签命名规则、变更记录维护规则、分支与发布流程、发布门槛、回退与弃用处置。
 > 本文件与 `CONTRIBUTING.md`（协作规范）、`CHANGELOG.md`（变更记录）、`docs/acceptance-and-regression.md`（验收证据）配套使用。
@@ -335,11 +335,37 @@ npm 发布受阻的排查结论：
 | 工作流 | 触发条件 | 作用 |
 |---|---|---|
 | `.github/workflows/ci.yml` | push 到 `main`、Pull Request | 固定 Node 与 pnpm 版本，执行 `pnpm install --frozen-lockfile`、`typecheck`、`build`、`test` |
-| `.github/workflows/release.yml` | GitHub Release 发布 | 校验标签与 `package.json` 版本一致，执行质量门，打包到 `$RUNNER_TEMP`，核对包名与版本，再用 npm Trusted Publishing 发布 |
+| `.github/workflows/release.yml` | GitHub Release 发布或手动触发（带标签输入） | 校验标签与 `package.json` 版本一致，执行质量门，打包到 `$RUNNER_TEMP`，核对包名与版本，再用 npm Trusted Publishing 发布 |
 
 发布工作流使用 npm Trusted Publishing（OIDC），不在仓库里保存长期 npm 令牌。发布任务只声明 `id-token: write` 和 `contents: read`，并使用名为 `npm` 的 GitHub Environment。预发布版本自动使用 `rc` 分发标签，正式版本不指定标签，由 npm 写入 `latest`。
 
-启用这条路径前，需要在 npmjs.com 的包设置里把 Trusted Publisher 配置为：仓库所有者 `sterraMind`、仓库 `dsh-session-status-marker`、工作流文件 `.github/workflows/release.yml`、Environment `npm`，并允许 `npm publish`。GitHub 侧还要创建 `npm` Environment；如果希望正式发布前人工确认，可以为该 Environment 配置必需审阅人。
+#### 10.6.1 Trusted Publisher 配置核对表（npmjs.com 侧）
+
+启用这条路径前，需要在 npmjs.com 的包设置里配置 Trusted Publisher，各字段取值如下：
+
+| 字段 | 本仓库取值 | 说明 |
+|---|---|---|
+| Organization or user | `sterraMind` | 仓库的 GitHub 所有者（必填） |
+| Repository | `dsh-session-status-marker` | 仓库名（必填） |
+| Workflow filename | `release.yml` | 只填文件名，不填完整路径（必填） |
+| Environment name | `npm` | 必须与工作流的 `environment: npm` 完全一致；两者不一致时 OIDC 认领匹配失败，每次发布都会失败 |
+| Allowed actions | 勾选 `npm publish` | `npm stage publish` 恒允许；预发布发布（`npm publish --tag rc`）与正式版发布都只需要这一个 `npm publish` 勾选，发布命令的 `--tag` 参数不占用 dist-tag 权限 |
+| Allow npm dist-tag | 默认不勾选 | 该权限默认关闭、独立于 `npm publish`，且要求 npm CLI 11.21.0 或 12.2.0 以上；只有要在工作流里用 `npm dist-tag add` 移动已发布版本的标签指针（例如把 rc 版本晋级 `latest`、回滚）时才需要勾选 |
+
+版本要求：npm CLI 11.5.1 以上、Node 22.14.0 以上；工作流固定 Node 24.9.0，满足要求。
+
+两点操作注意：
+
+- Trusted Publisher 创建后不能编辑，任何改动（包括 Environment 字段）都要删除后重建；本仓库现有配置的 Environment 是 `npm`，与工作流一致，无需改动。
+- GitHub 侧要创建 `npm` Environment；如果希望正式发布前人工确认，可以为该 Environment 配置必需审阅人。
+
+#### 10.6.2 触发陷阱：release 事件按标签提交读取工作流
+
+GitHub 的 release 事件按标签指向的提交解析工作流文件。`v1.4.0-rc.1` 标签建于 2026-12-03、指向提交 `261363a`，而 `release.yml` 到提交 `7fed989`（2026-12-08）才引入，所以在该标签下重建 Release 不会触发任何工作流（GitHub 静默跳过）。这类旧标签的发布要二选一：把标签移到包含工作流的提交，或用提交 `174bf3d` 增加的 `workflow_dispatch` 入口手动触发（`gh workflow run release.yml -f tag=<标签名>`）。
+
+标签提交本身还要能通过质量门：`261363a` 时点的 `tests/action.test.mjs` 仍在读取 CI 上不存在的 `.research/dsh-repo` 镜像（ENOENT，与运行 47994075315 的失败同根因），修复在提交 `fdd1393`，位于标签之后。因此按现有标签发布不可行，走「移动标签」还是「升版本号」由用户确认后执行。
+
+#### 10.6.3 OIDC 不可用时的回退
 
 如果 OIDC 暂时不可用，令牌的合适位置是 GitHub Environment `npm` 的 secret `NPM_TOKEN`，不要使用仓库级 secret，也不要把它写入脚本、文档或提交。本机草稿目录里的发布凭据文件仅保留在本机，不会被工作流读取，也不会提交。
 
@@ -355,6 +381,8 @@ npm 发布受阻的排查结论：
 | npm Docs：npm-dist-tag | https://docs.npmjs.com/cli/v11/commands/npm-dist-tag/ | `latest` 的默认行为、`--tag` 的作用、标签名不得为版本范围 |
 | npm Docs：npm-deprecate | https://docs.npmjs.com/cli/v12/commands/npm-deprecate/ | 弃用标记的范围写法会包含预发布版本、解除标记的方式 |
 | npm Docs：Staged publishing | https://docs.npmjs.com/staged-publishing/ | 暂存区与双因素认证批准流程 |
+| npm Docs：Trusted publishers | https://docs.npmjs.com/trusted-publishers/ | Trusted Publisher 配置字段、发布与 dist-tag 的权限边界、npm CLI 与 Node 版本要求 |
+| GitHub Changelog：npm trusted publishing 的 dist-tag 权限 | https://github.blog/changelog/2026-09-30-opt-in-dist-tag-permissions-for-npm-trusted-publishing/ | `Allow npm dist-tag` 可选权限于 2026-09-30 开放，默认关闭 |
 | Keep a Changelog 1.1.0 | https://keepachangelog.com/en/1.1.0/ | 六个变更分类、未发布段、日期格式 |
 | Conventional Commits 1.0.0 | https://www.conventionalcommits.org/en/v1.0.0/ | 提交类型与版本号的对应关系 |
 | Git 官方文档：git-tag | https://git-scm.com/docs/git-tag | 附注标签与轻量标签的差别 |
