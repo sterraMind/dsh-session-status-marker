@@ -12,10 +12,13 @@
 - **发布工作流手动触发入口**：release.yml 新增 workflow_dispatch 触发，标签可由输入指定，避免标签提交早于工作流文件时 release 事件找不到工作流的问题（提交 174bf3d）。
 - **测试改读固定副本**：官方客户端索引测试改读仓库内 tests/fixtures/dsh-repo 固定副本，CI 不再依赖本机 .research 镜像目录（提交 fdd1393）。
 - **打包输出目录**：pnpm pack 统一输出到 dist/（提交 91539c5）。
+- **发布环境字段对齐**：移除 publish 任务里的 `environment: npm`，让 OIDC 声明不带环境字段，与 npm 可信发布者留空的环境字段匹配（提交 32a3201）。此前两侧不一致会让 npm 把令牌交换失败吞掉、回退到空令牌发布，registry 报 E404。
+- **补全 repository 字段**：package.json 新增指向本仓库的 `repository` 字段（提交 8a7b4cd）。--provenance 要求校验 package.json 的仓库地址，缺失时 registry 报 422。
 
 ### 验证
 
 - 质量门全部通过：pnpm run typecheck 与 pnpm run build 退出码 0；pnpm run test 全部通过（测试数量以本次命令输出为准）。
+- npm 可信发布成功：GitHub Actions 运行 48259991627 的 validate 与 publish 均通过，版本 1.4.0-rc.2 已上 npm，dist-tag `rc` 指向该版本，provenance 签名写入透明日志。
 - 发布结果记录在 VERSION_STATUS.md 与 docs/release-process.md。
 
 ## [1.4.0-rc.1] - 2026-12-03
