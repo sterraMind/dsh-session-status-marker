@@ -131,6 +131,8 @@
 55. **看板「加载中」类性能问题的根因常是「请求内串行等可选服务 + 无缓存全量重扫」（1.3.0-rc.5 教训）**：桌面会话量大时看板一直转圈，根因是 `#handleOverview` 串行等待三路互不依赖的可选服务读取、`listSessions()` 无缓存且每 2 秒全量重扫、`#withDeadline` 只降级不取消底层扫描形成正反馈雪崩。修复模式：并行化、单飞合并 + TTL 缓存（过期点加抖动）、`Promise.race` 超时降级、客户端 Full Jitter 退避。做法依据 `docs/research/15-polling-and-cache-practices.md`，详见 §7 的 1.3.0-rc.5 条目。另有环境侧根因要一并排除：宿主运行进程内存里若是旧 client bundle（旧客户端没有超时与在途标志），重启即可消除同类症状。
 56. **上游 `listSessions`、授权与 `readSession` 都是串行全量遍历且无缓存，不能放在 HTTP 请求等待路径上（1.3.1-rc.1 教训）**：大会话目录下这类调用必然超时（上游讨论 #8631），调大超时参数只是掩盖；正确做法是「内存快照 + 后台单飞刷新 + 等待上限 + 每批冷标题条数上限」。详见 §7 的 1.3.1-rc.1 条目。
 57. **测试不得依赖 gitignored 的 `.research/dsh-repo` 镜像（2026-12-08 教训）**：`tests/action.test.mjs` 顶部 `readFile` 从镜像读取官方客户端索引（`packages/client/ui-workspace/src/client/index.ts`），代码推上 GitHub 后 CI 运行器上没有镜像，整个测试文件 ENOENT 加载失败（run 47994075315：其余测试全部通过，只有该文件失败）。镜像本身不是 git 仓库（无 `.git`，文件为手工复制），CI 也无法自行取回。修复：把官方文件复制为仓库内固定副本 `tests/fixtures/dsh-repo/`（来源、复制日期与 SHA256 记录在该目录 README），测试改读副本；`package.json` 的 `files` 字段不含 `tests/`，副本不会进 npm 包。**本地镜像升级后若官方文件有变化，必须同步刷新副本并更新 README 里的指纹。**
+58. **README 里的中文描述不要写成目录名（2026-12-08 教训）**：把 `tests/fixtures` 改成 `tests/pinned-copies` 时，README 标题误写成「dsh-repo 官方源码固定副本」，用户指出英文目录名不需要改，只该改中文表述。修复：目录名恢复 `tests/fixtures`，README 保留「dsh-repo 官方源码固定副本」这个中文说明。规则是目录名与命令里的路径保持原样，中文描述单独写清楚。
+59. **npm 可信发布的 Environment 必须两边一致（2026-12-09 教训）**：npmjs.com 的 Trusted Publisher 里 Environment 留空，但 `.github/workflows/release.yml` 的 publish job 写了 `environment: npm`，OIDC claim 不匹配导致 E404（run 48220031074）。修复：删除工作流里的 `environment` 行（提交 32a3201）。另外 `package.json` 必须有 `repository.url`，否则 provenance 校验报 E422（run 48259991627 前）。npm 侧 Trusted Publisher 创建后不能编辑，只能删除重建。
 
 ## 7. 仍开放的事项
 

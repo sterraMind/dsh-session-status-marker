@@ -301,7 +301,9 @@ npm 走暂存发布流程，命令输出 `+ name@version` 只代表请求被接�
 
 `1.3.1-rc.5`（2026-11-26）修掉七处用户在真机上直接看到的问题：浅色主题下悬停卡白底白字、设置页看板里大量会话显示「未命名会话」、卡内提示气泡画在目标上方且字体不跟官方、设置页来回切换后看板停在「加载中」、被中断过的会话继续运行后仍顶着「已停止」、设置页标签条是硬边框方块且行右侧信息时有时无、悬停卡里八格提示跟着指针左右跳。1.3.1-rc.4 是本地验证版，没有发布到 npm 和 GitHub，这一版包含它的全部内容。223 项测试 / 50 套件全绿，tgz 160,740 B（SHA-256 `E2D218D505F6ECFC88B6B9B1AA4FE09C9ACDB82C78A562FE9BDC3D788BC589EF`）。真实页面复验见 `docs/acceptance-and-regression.md` §3.32。
 
-已完成的发布动作：提交 `7fb7eef`（本版全部改动）与 `43f6d8a`（补记真实页面复验结果），附注标签 `v1.3.1-rc.5` 已推送，GitHub Release `v1.3.1-rc.5`（prerelease，附 tgz 160,740 B）已发布。
+2026-12-09 补发到 npm：用户反馈 `1.4.0-rc.2` 的样式变化不符合预期，决定把 npm 的 `rc` 标签指回本版。发布提交 `3b75560` 从旧标签提交 `712e7bc` 派生，只补 `package.json` 的 `repository` 字段与 `tests/fixtures/dsh-repo` 固定副本，不改任何 `src/` 代码；附注标签 `v1.3.1-rc.5` 移到该提交并 force-push。CI 运行 48282341672 的 validate 与 publish 全绿（208 项测试 / 47 套件），publish 日志：shasum `bc81c46f6c740fb8a85a52643251be8a9abeee95`、74 个文件、unpacked 559.9 kB、provenance logIndex=4307541156。registry 在 18:37:52 出现该版本，`dist-tags` 为 `rc=1.3.1-rc.5`、`latest=1.3.0`。npm view 早先返回 404 是 staged publishing 的中间态，不是发布失败。（原文记录的「npm 发布受阻情况」保留在下面，作为当时的排查记录。）
+
+早期发布动作（标签后来已移到 `3b75560`，见上段）：提交 `7fb7eef`（本版全部改动）与 `43f6d8a`（补记真实页面复验结果），附注标签 `v1.3.1-rc.5` 曾指向该提交，GitHub Release `v1.3.1-rc.5`（prerelease，附 tgz 160,740 B）已发布。
 
 npm 发布受阻的排查结论：
 
@@ -324,7 +326,7 @@ npm 发布受阻的排查结论：
 - 分发执行按 docs/distribution-plan.md 走：仓库话题已加，六个目录站与三个社区渠道待 1.3.1 转正后执行。
 - `CHANGELOG.md` 的「验证」「发布」两个标题需要在下次发布时按 §6.3 归并。
 - 提交信息风格不统一的历史记录不做回溯修改，新提交按 `CONTRIBUTING.md` 的提交规范执行。
-- 1.3.1-rc.5 与 1.4.0-rc.1 的 npm 发布待用户恢复发布权限后补做；`1.3.1` 与 `1.4.0` 正式版均须等用户桌面端实际验收通过后发布。
+- 1.4.0-rc.1 未上 npm；`1.3.1` 与 `1.4.0` 正式版均须等用户桌面端实际验收通过后发布。1.3.1-rc.5 已于 2026-12-09 通过 CI 补发到 npm；1.4.0-rc.2 的撤回由用户在自己的交互终端执行。
 
 ---
 
@@ -374,6 +376,25 @@ GitHub 的 release 事件按标签指向的提交解析工作流文件。`v1.4.0
 #### 10.6.4 OIDC 不可用时的回退
 
 如果 OIDC 暂时不可用，令牌的合适位置是 GitHub Environment `npm` 的 secret `NPM_TOKEN`，不要使用仓库级 secret，也不要把它写入脚本、文档或提交。本机草稿目录里的发布凭据文件仅保留在本机，不会被工作流读取，也不会提交。
+
+### 10.7 撤回 1.4.0-rc.2 的操作步骤
+
+`1.4.0-rc.2` 仍留在 npm 上，等待用户在自己的交互终端撤回。本机非交互终端执行 pnpm 命令会报 `ERR_PNPM_OTP_NON_INTERACTIVE`（registry requires additional authentication, pnpm is not running in an interactive terminal），所以这一步必须在用户自己的终端里做。npm 的 unpublish 政策允许撤回发布未满 72 小时且没有下游依赖的版本，但同一个版本号撤回后永久不能复用。
+
+在交互终端里进入任意工作目录，执行：
+
+```powershell
+pnpm unpublish dsh-session-status-marker@1.4.0-rc.2 --registry=https://registry.npmjs.org/
+```
+
+命令会提示输入 2FA 一次性验证码，输入验证器应用里生成的六位数字后回车。完成后再核对标签与版本：
+
+```powershell
+npm view dsh-session-status-marker dist-tags --json
+npm view dsh-session-status-marker@1.4.0-rc.2 version
+```
+
+第二条命令返回 E404 就说明撤回成功。撤回期间 `rc` 标签已经指向 `1.3.1-rc.5`，不会跟着变动，`latest` 仍是 `1.3.0`。GitHub Release `v1.4.0-rc.2` 保留为历史记录，不在这一步删除。
 
 ## 11. 参考资料
 
