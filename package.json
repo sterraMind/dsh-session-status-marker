@@ -2,6 +2,10 @@
   "name": "dsh-session-status-marker",
   "version": "1.4.0-rc.2",
   "description": "Manual and AI-inferred session status marks for DeepSeek Harness sessions",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sterraMind/dsh-session-status-marker.git"
+  },
   "type": "module",
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
