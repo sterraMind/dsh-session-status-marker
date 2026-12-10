@@ -5,87 +5,94 @@ description: 发布 dsh-session-status-marker 前在 dev4090 做实机验收。�
 
 # 发布前实机验收（dev4090）
 
+> 文档版本 v2（2026-12-10，对应插件 1.3.1-rc.6）。v1 里的 `C:\Users\Administrator` 是控制台代码页造成的显示乱码，不是真实用户名。
+
 ## 何时读
 准备发布插件新版本（-rc.N 或正式版），需要在真实 DSH GUI 上做实机验收时读取。
 
 ## 前置条件
-- 本地已通过 pnpm run typecheck / pnpm run build / pnpm run test（三条 EXIT=0）。
-- dev4090 可 ssh；DSH 安装在 C:\Users\Administrator\scoop\apps\deepseek-harness-pre\<版本>，CLI 入口是 resources\runtime\cli\bin\dsh.cmd（不在 PATH，必须用绝对路径）。
-- 验收 home 固定 %TEMP%\.drafts\dsh-session-marker\dsh-home，不碰真实 profile。
-- CDP 经 ssh -L 9333:127.0.0.1:9333 dev4090 转发；驱动脚本见 .drafts/cdp.mjs。
+- 本地已通过 `pnpm run typecheck` / `pnpm run build` / `pnpm run test`（三条 EXIT=0），并 `pnpm pack --out dist/%s-%v.tgz` 出包。
+- dev4090 可 ssh。全部脚本按 `$env:USERPROFILE` 拼路径，脚本首行加 `[Console]::OutputEncoding=[System.Text.Encoding]::UTF8`；任何形如 Administrator / jaggar）。 / jaggar）；dsh 的目录名都是同一账号在不同代码页下的显示乱码，不要写死。
+- 验收 home 固定 `%USERPROFILE%\rc6-accept\dsh-home`（按版本改后缀），通过 `$env:DSH_HOME` 指向，不碰真实 profile。
+- SSH 偶发断连：`ssh: connect to host 100.64.0.4 port 22: Connection timed out` 与 ping 100% 丢包会同时出现，通常 2 分钟内自愈。看到就等 30 秒重试一次，不要连打。
 
 ## 步骤
 
-### 1. 打包并上传
-- pnpm pack --out dist/%s-%v.tgz，记下文件名与字节数。
-- 优先 scp 到 dev4090；scp 报「找不到指定的路径」时改 base64 经 ssh stdin 写入，大包分块。
+### 1. 准备安装形态
+- 先确认 DSH 是否还在：`%USERPROFILE%\scoop\apps\deepseek-harness-pre\<版本>\resources\runtime\cli\bin\dsh.cmd` 存在就 `--version` 核对。不存在就先装（scoop 或 pnpm 全局），不要复用别人的安装目录。
+- 建全新 home：`$env:DSH_HOME=%USERPROFILE%\<版本>-accept\dsh-home`，首个 `dsh` 调用会自动铺出 `profiles/`、`storages/`、`.credentials.yaml`。
 
-### 2. 探测安装形态
-- 每次验收前先确认 DSH 安装位置与版本，据此重写 CLI shim：scoop 版无 dsh shim，要用 DeepSeek Harness.exe 加 ELECTRON_RUN_AS_NODE=1 --expose-internals 跑 asar 内 cli.js；常规安装在 resources\runtime\cli\bin\dsh.cmd。
-- 判据：--version 返回预期版本。
+### 2. 装插件（走真实用户路径）
+- npm 路径：`dsh plugin --profile web add dsh-session-status-marker@<版本>`；GitHub 路径：`dsh plugin --profile web add <Release tgz 的 https 直链>`。两条都算合格，记下用的是哪条。
+- 坑 1：`plugin add` 在「Already up to date」分支不写 bundles，客户端整包不加载。先 `plugin remove` 再 `add`。
+- 判据：`profiles/web/package.json` 的 `dsh.profile.bundles` 含本插件；`--dump-config` 输出出现 `# == dsh-session-status-marker` 与 `- id: session-status-marker`。
 
-### 3. 停旧服务并装插件
-- Get-NetTCPConnection -LocalPort 3099 -State Listen 取 PID 后 Stop-Process（进程名 DeepSeek Harness.exe，taskkill /IM node.exe 无效）。
-- dsh plugin --profile smoke add <tgz>；peerDependencies 不符先 allow-version ... --accept-risk。
-- 坑 1：plugin add 在「Already up to date」分支不写 bundles（图标全无、client.js fetch 404），先 plugin remove 再 add。
-- 判据：profiles/smoke/package.json 的 dsh.profile.bundles 含本插件、依赖为 file:<tgz 绝对路径>；--dump-config 出现 application: applied。
+### 3. 起 web
+- `dsh --profile web --no-open --port 3098`，必须放在本地后台作业里跑 `ssh dev4090 "cmd /c start-web.cmd"`，输出行 `dsh web: http://127.0.0.1:3098/?token=...` 里取 token。
+- 坑 2：普通 ssh 前台命令或 `Start-Process cmd` 起的服务随会话退出被杀。
 
-### 4. 起 web 并接 CDP
-- 用本地后台作业跑 ssh dev4090 "cmd /c start-web2.cmd"（普通 ssh 前台命令会随会话退出杀掉服务），从作业输出读 token。
-- 坑 2：Start-Process cmd 起的服务随 ssh 会话退出被杀，必须本地后台作业保活。
-- dev4090 上 Edge 常驻 --remote-debugging-port=9333，本机转发后用 .drafts/cdp.mjs 操作。
+### 4. 起 Edge 并接 CDP
+- Edge 也要在同一个后台作业里起，参数：`--headless=new --remote-debugging-port=9333 --user-data-dir=%USERPROFILE%\<版本>-accept\edge-profile --window-size=1440,900 --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --disable-gpu "http://127.0.0.1:3098/?token=..."`。
+- 驱动脚本 `cdp-drive.mjs` 放远端 home：fetch `/json/list` 取 page target，全局 WebSocket 发 `Runtime.evaluate` / `Page.captureScreenshot`。执行用 `.cmd` 包装（`cd /d %USERPROFILE%` 后 `node cdp-drive.mjs ...`），嵌套 ssh 引号会坏。
+- 先看 `netstat -ano | findstr :9333` 与页面 title。dev4090 上可能已有别人的 Edge 占 9223（user-data-dir lighthouse），不要动。
 
-### 5. 几何断言
-读 getBoundingClientRect()，逐项记录实际值与期望值：
+### 5. 造一条非空白会话（v1 漏掉的关键一步）
+- 坑 6：宿主 `ui-workspace/src/client/rows/Rows.tsx:733-748` 用 `{!row.blank && (...)}` 门控 `sidebar.session.row.trailing` 插槽与 rowActions，新建会话标题是「新会话」、`sessionListMetadata.blank=true`，插件徽章与行内按钮一个都不渲染，`slotCount=0` 会被误判成插件没加载。
+- 判据先行：先在页面里确认 `window.__DSH_SESSION_MARKER_CONFIG__` 存在、performance 里有 `dsh-session-status-marker/client.js`——这两项过了就说明插件已加载，`slotCount=0` 只是会话行空白。
+- 造非空白会话：给 profile 配一个可用模型后发一条消息，或用 `dsh headless "..."` 在同一个 home 里跑一次；单纯改 `sessionListMetadata.blank` 不算端到端。
+
+### 6. 几何断言
+读 `getBoundingClientRect()`，每项写「读了哪个属性、实际值、期望值」：
 - 行尾触发按钮 24×24、内嵌 svg 16×16。
-- 悬停卡 8 格选择器 cellRows 只有一个 y 值（单行）；格子 22×22、padding 2px、box-sizing border-box。
-- 证据写法：读了哪个属性、实际值、期望值三项齐全，禁止写「看起来正常」。
+- 悬停卡 8 格选择器 cellRows 只有一个 y 值；格子 22×22、padding 2px、box-sizing border-box。
 
-### 6. 截图目检（亮色 + 暗色）
-- 存 .drafts/shots/，文件名以版本开头（如 v140-card-guard.png），浅色与深色各一张。
-- 坑 3：Emulation.setEmulatedMedia 是会话级；ui-theme preference 为 dark 时媒体模拟对 DSH 主题解析无效，先把 preference 改 system，设置/悬停/截图放同一 CDP 连接。
-- 判据（悬停卡配色）：两套主题 cardBg 都必须读到宿主深色（约 rgb(44,44,46)），浅色读到白即回归失败。插件只保留 cursor: default，不重绘卡面。
-- 坑 4：无头/远程 Edge hover card 永不出现，Edge 启动加 --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4；CDP hover 用 dispatchEvent(new PointerEvent('pointerover',{pointerType:'mouse',...}))。
+### 7. 截图目检（亮色 + 暗色）
+- 存 `.drafts/shots/`，文件名以版本开头，浅色与深色各一张。
+- 坑 3：`Emulation.setEmulatedMedia` 是会话级；ui-theme 的 preference 为 dark 时媒体模拟对主题解析无效，先把 preference 改 system，设置/悬停/截图放同一 CDP 连接。
+- 判据：两套主题下悬停卡 cardBg 都读到宿主深色（约 `rgb(44,44,46)`），浅色读到白即回归失败。插件只保留 `cursor: default`，不重绘卡面。
+- 坑 4：无头/远程 Edge 默认不出 hover card，必须带上面那串 `--blink-settings`；CDP 里用 `new PointerEvent('pointerover',{pointerType:'mouse'})`。
 
-### 7. 交互与持久化
-- 触屏入口：Emulation.setEmulatedMedia(hover:none, pointer:coarse) 下面板 panelOpen:true。判据是「面板能打开」，不是「strip 显示」（坑 5：媒体查询不重算容器显隐）。触屏下宿主隐藏行内 slot，入口只能用会话菜单项。
-- 菜单高亮 / 8 格选择器：读 button[aria-pressed] 数量、坐标、计算颜色；读 aria-expanded。
-- 备注编辑：写入带备注标记后读 noteText；换状态后确认备注保留。
-- 跨进程持久化：杀掉 3099 进程重启再刷新，标记仍在；连续三次复验。
-- HTTP 回路：未带 token 401、空参 400、写后回读 200、落盘 storages/session_status_marker/marks/<sid>.json 存在。
+### 8. 交互与持久化
+- 触屏入口：`Emulation.setEmulatedMedia(hover:none, pointer:coarse)` 下读 `panelOpen:true`；触屏下宿主隐藏行内 slot，入口只有会话菜单项（坑 5）。
+- 菜单高亮 / 8 格：读 `button[aria-pressed]` 数量与坐标、`aria-expanded`。
+- 备注编辑：写入带备注的标记后读 noteText，换状态后确认备注保留。
+- 跨进程持久化：停掉 3098 进程重启再刷新，标记仍在，连续三次。
+- HTTP 回路：未带 token 401、空参 400、写后回读 200、落盘 `storages/session_status_marker/marks/<sid>.json` 存在。
 
 ## 验收判据汇总
 - 几何断言逐项实际值 = 期望值。
 - 两套主题截图齐全，悬停卡 cardBg 都读到宿主深色。
 - 跨进程持久化连续三次通过。
-- 截图路径写进 docs/acceptance-and-regression.md 对应版本小节。
+- 截图路径写进 `docs/acceptance-and-regression.md` 对应版本小节。
 
 ## 团队分工
 每个派发单写五项：输入、产出、验收判据、写入范围白名单、时间预算。共享文件（AGENTS.md、README.md、CHANGELOG.md、package.json）由主会话独占。
-- Explorer：查环境 + 部署 + CDP 截图。验收判据：每项观测值有命令与返回值，截图路径可复查。
-- Librarian：把 docs/acceptance-and-regression.md 某版本判据抽成清单。验收判据：每条能落到「读哪个属性、期望值」。
-- Oracle：复核子代理结论是否真跑、是否越判据。验收判据：结论与产物一致，任一条对不上即打回。
-- Council：评审是否触及公共契约、判据本身是否合理。验收判据：给出必须修改/建议修改/仅说明三态。
+- Explorer：查环境 + 部署 + CDP 截图。判据：每项观测值有命令与返回值，截图路径可复查。
+- Librarian：把 `docs/acceptance-and-regression.md` 某版本判据抽成清单。判据：每条能落到「读哪个属性、期望值」。
+- Oracle：复核子代理结论是否真跑、是否越判据。判据：结论与产物一致，任一条对不上即打回。
+- Council：评审是否触及公共契约、判据本身是否合理。判据：给必须修改/建议修改/仅说明三态。
 
 ## 坑速查
 | 现象 | 规避 |
 |---|---|
+| slotCount=0、页面看不到徽章 | 会话行 blank=true 不渲染 trailing 插槽，先造非空白会话（坑 6） |
 | plugin add 不写 bundles | 先 plugin remove 再 add |
-| scp 失败 / ssh 内联 $ 被提前展开 | base64 经 ssh stdin 写入；脚本写 .ps1 后 powershell -File 执行 |
-| web 起完就停 | 本地后台作业保活，token 从作业输出读 |
+| scp 失败 / ssh 内联 $ 被提前展开 | 写 .ps1 后 `powershell -File` 执行；scp 用相对 home 的路径 |
+| web 起来就停 | 本地后台作业保活，token 从作业输出读 |
 | 深色截图回浅色 | 先 preference=system，同 CDP 连接内完成 |
 | hover card 永不出现 | Edge 加 blink-settings；CDP 用 pointerType:'mouse' |
-| 切换开关点一次开又关 | 用页面内 element.click()，不用 CDP 双派发 |
+| 切换开关点一次开又关 | 用页面内 `element.click()`，不用 CDP 双派发 |
 | cordis.patch.yml 设置跨重启丢失 | 移除文件 UTF-8 BOM |
+| ssh 22 端口超时 | 等 30 秒重试一次，别连打 |
 
 ## 版本管理
-- 本 skill 放 <projectRoot>/.dsh/skills/release-acceptance/SKILL.md，随插件仓库走 Git 版本管理。
-- frontmatter 不带 version（DSH 不解析）；文档头部维护「文档版本 + 对应插件版本 + 最后更新」，变更写进 CHANGELOG.md 的 [Unreleased] 段，发布时按 Keep a Changelog 六分类归并。
-- 验收证据与截图路径只进 docs/acceptance-and-regression.md，不进 CHANGELOG。
-- 推送前 git grep 核对无凭据、口令、内网地址（IP 与登录用户名不进文档）。
+- 本 skill 放 `<projectRoot>/.dsh/skills/release-acceptance/SKILL.md`，随插件仓库走 Git。
+- frontmatter 只写 name 与 description（DSH 不解析 version/author）；文档头维护「文档版本 + 对应插件版本 + 最后更新」，变更写进 CHANGELOG.md 的 [Unreleased]。
+- 验收证据与截图路径只进 `docs/acceptance-and-regression.md`，不进 CHANGELOG。
+- 推送前 `git grep` 核对无凭据、口令、内网地址（IP 与登录用户名不进文档）。
 
 ## 参考
-- docs/acceptance-and-regression.md（历史判据与证据）
-- docs/release-process.md（发布流程）
-- docs/project-memory.md §5（环境事实与坑）
-- .research/dsh-repo/docs/subsystems/skills.md（DSH skill 规范权威）
+- `docs/acceptance-and-regression.md`（历史判据与证据）
+- `docs/release-process.md`（发布流程）
+- `docs/project-memory.md` §5（环境事实与坑）
+- `.research/dsh-repo/docs/subsystems/skills.md`（DSH skill 规范权威）
