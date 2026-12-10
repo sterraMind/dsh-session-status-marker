@@ -1,3 +1,18 @@
+## [1.3.1-rc.6] - 2026-12-10
+
+预版本，也是当前 npm `rc` 标签指向的版本。这一版把客户端界面退回到 1.3.1-rc.5 的提交 `7fb7eef`，去掉 1.4.0-rc.x 里的配置页表单与窄屏触屏适配，因为用户在实际使用中认为那两轮样式改动不如改动之前。发布时间晚于 1.4.0-rc.2，但版本号按分发渠道的意图取 1.3.1 系列。
+
+### 新增
+
+- **发布工作流与手动触发入口**：从主分支取回 `.github/workflows/release.yml`，支持 release 事件与 `workflow_dispatch`（标签由输入指定），publish 任务使用 OIDC 可信发布，预发布打 `rc` 标签。
+- **仓库信息与测试固定副本**：`package.json` 补 `repository` 字段，满足 provenance 校验；`tests/action.test.mjs` 改读 `tests/fixtures/dsh-repo/` 的官方源码固定副本，CI 不再依赖本机 `.research` 镜像。
+
+### 验证
+
+- 本地 `pnpm run typecheck`、`pnpm run build` 退出码 0，`pnpm run test` 实跑 223 项测试 / 50 个套件全部通过。
+- GitHub Actions 运行 48473019399 的 validate 与 publish 都是 success，日志末尾为 `+ dsh-session-status-marker@1.3.1-rc.6`；npm `rc` 标签指向该版本，`latest` 仍为 `1.3.0`。
+- dev4090 实机验收通过，安装路径、几何、亮暗截图、提示气泡、真实指针点格、跨进程持久化与 HTTP 回路逐项读数，见 `docs/acceptance-and-regression.md` §3.34。
+
 ## [1.4.0-rc.2] - 2026-12-09
 
 预版本。这一版包含 1.4.0-rc.1 的全部内容，另加两项客户端修复与发布流程改进。1.4.0-rc.1 只发布在 GitHub，没有上 npm；npm 的 rc 标签从这一版开始指向新版本。

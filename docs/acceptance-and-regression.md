@@ -658,3 +658,36 @@ rc.2 在 dev4090 真实页面上暴露两个缺陷：看板所有条目标题显
 | 顺序项持久化 | `rowActionOrder` 改为 302，保存后重新 GET | 3.5 秒后返回 302，页面没有卡在加载中 |
 
 门禁：`pnpm run typecheck`、`pnpm run build` 退出码 0；`pnpm run test` 实跑 285 项测试 / 60 个套件全部通过（1.3.1-rc.5 为 223 项 / 50 个套件）。独立评审见 `.drafts/config-editor/review.md`，结论为通过。按发布政策，1.4.0-rc.1 只发预版本，正式版 1.4.0 等用户实际前端验收通过后发布。
+
+### 3.34 1.3.1-rc.6 dev4090 实机验收（npm 安装路径，2026-12-11）
+
+本轮按 `release-acceptance` skill 在 dev4090 上走用户的安装路径验收 1.3.1-rc.6：插件从 npm 装进独立 profile，页面在真实 Edge 里打开，几何、配色、气泡、真实指针点击、跨进程持久化与 HTTP 回路逐项读数。dev4090 是 Windows 开发机，DSH 0.2.3-alpha.2 由 scoop 安装，验收用的 `DSH_HOME` 是 `%USERPROFILE%\rc6-accept\dsh-home`，profile 为 `web`，端口 3098。
+
+安装命令是 `dsh plugin --profile web add dsh-session-status-marker@1.3.1-rc.6`，pnpm 耗时 1.7 秒并以退出码 0 结束；装完后 profile 的 `bundles` 为 `@deepseek-ai/dsh-base`、`@deepseek-ai/dsh-web-app`、`dsh-session-status-marker`，页面里的 `window.__DSH_SESSION_MARKER_CONFIG__` 是 object，说明客户端配置已经注入。被测包的 npm tarball 为 160,243 字节，sha256 `da8c9c382f9fed8fcb3146dc3940070f7a8d57ab62efe9261646ea4d0eaa3d70`。
+
+页面用 headed Edge 通过 CDP 9335 驱动，启动参数带 `--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4`，进入页面后用 `Emulation.setDeviceMetricsOverride` 设成 1440×900。原始数据在 `.drafts/rc6-acceptance/report.json`，截图在 `.drafts/rc6-acceptance/shots/`。
+
+| 判据 | 做法 | 实测结果 | 截图 |
+|---|---|---|---|
+| 1 用户安装路径 | 用 npm 名加版本号执行 `dsh plugin add` | pnpm 1.7 秒、退出码 0；`bundles` 含插件；页面全局配置是 object | — |
+| 2 行内徽标与入口 | 未标记时读徽标；鼠标移入行 | 徽标 `span.badge_*` 带 aria-label「会话状态标记」，文字「此会话暂无标记」；移入后出现 `button.trigger_*`，24×24，内部 svg 16×16，aria-label「设置会话状态」 | `shots/rc6-hover2.png` |
+| 3 悬停卡与八格几何 | 真实指针开卡后读矩形 | 卡面宽 244，未标记高 192、已标记高 214，圆角 16px，内容内边距 12px 16px；八格 22×22 在同一行 y=466，x 从 296 到 464 每 24px，每格 svg 16×16；网格 gap 2px | `shots/rc6-marked-light.png` |
+| 4 浅色主题 | body 背景 `rgb(255,255,255)` 下读卡面与文字 | 卡底 `rgb(44,44,46)`，插件标签 `rgb(255,255,255)`，正文 `rgb(207,211,214)` | `shots/rc6-marked-light.png` |
+| 5 深色主题 | `Emulation.setEmulatedMedia` 设 `prefers-color-scheme: dark` | body `rgb(21,21,23)`，卡底同为 `rgb(44,44,46)`，八格几何与浅色一致 | `shots/rc6-tip-dark.png` |
+| 6 提示气泡 | 指针停在「待办」格 2 秒后读 `[role=tooltip]` | 矩形 40×26；顶边 496 等于网格底边 488 加 8；中心 x=402 与网格中心一致；字号 13px/20px、内边距 `3px 7px`、圆角 8px、`position: fixed`、`z-index: 100`；浅色底 `rgb(44,44,46)`，深色底 `rgb(67,69,74)` | `shots/rc6-tip-dark.png` |
+| 7 真实指针点格 | 指针先回行内再移到格心，按下再抬起 | 发出 `POST /api/session-status-marker.mutate` 并返回 200；卡片保持打开，卡内文案变「手动标记：待办」；行内徽标换成 16×16 绿色勾（`rgb(34,197,94)`） | `shots/rc6-row-zoom.png` |
+| 8 跨进程持久化 | 连续三次停掉 3098 进程，用同一 `DSH_HOME` 重起，在新页面里读 `state` | 三次都返回 `status=done`、`note=验收备注`，徽标仍是勾；磁盘文件 `storages/session_status_marker/marks/session-3a1a1c2a-f0bc-414e-95ae-82b2da34e0dd.json` 为 371 字节 | — |
+| 9 HTTP 回路 | 在页面里调四条路由，另用 node 不带凭据调一次 | 不带凭据 401；缺 `sessionId` 400（`invalid-body`，`sessionId query param required`）；请求体不是 JSON 400（`invalid-json`）；`status` 非法 400；写入 200 后 `state` 与 `list` 都返回同一条标记与备注 | — |
+
+本轮记下六条环境事实，都属于下次照做就能省时间的：
+
+1. 这台机器没有活动桌面会话（`query session` 里交互相只有 session 0，虚拟屏 1024×768），从 ssh 起的窗口都落在 session 0，所以必须把页面指标手动设成 1440×900，否则侧栏按 1020 宽布局。
+2. 无头 Edge 加 `primaryHoverType=2` 只能让 `matchMedia('(hover: hover)')` 成立，宿主悬停卡仍然不弹；能打开卡的是 headed Edge 同时声明 hover 与 fine pointer 四个参数。
+3. 开卡要用真实指针：先把指针移到行内等触发按钮出现，再移到按钮上按下抬起；点格前指针要先回到行内，再移到格心，卡片位置会随内容变化（未标记 192 高、已标记 214 高），按旧坐标点会落空。页面内调用 `element.click()` 能通过 `onClick`，但它验证的是处理器而不是真实指针路径，不能拿它当点击验收。
+4. 气泡查询用 `[role=tooltip]`。宿主 Tooltip 渲染在页面另一个层里，按「绝对定位加文本」筛选会漏掉。
+5. 重启实例要用 `Invoke-CimMethod -ClassName Win32_Process -MethodName Create` 启动，并把输出重定向到 `web-run.log` 后从日志里取 token；从 ssh 会话里用 `Start-Process` 起的子进程会随会话结束被终止。
+6. 服务端路由不认裸 token（query 参数与 `Authorization: Bearer` 都返回 401，本机也没有 cookie），HTTP 回路只能在页面上下文里调；node 侧只能用来证明「不带凭据被拒」。
+
+本轮没有覆盖：触屏菜单项路径、设置页看板与配置表单、备注编辑器输入与切换状态后的备注保留、自动推断归正。这几项在 1.3.1-rc.5 与 1.4.0-rc.1 的验收里已经通过，本轮改动不含对应模块。
+
+门禁：1.3.1-rc.6 由分支 `rc6-pub` 的提交 `2b0f7d6` 发布，该提交上本地 `pnpm run typecheck`、`pnpm run build` 退出码 0，`pnpm run test` 实跑 223 项测试 / 50 个套件全部通过；GitHub Actions 运行 48473019399 的 validate 与 publish 两个任务都是 success，日志末尾为 `+ dsh-session-status-marker@1.3.1-rc.6`。
