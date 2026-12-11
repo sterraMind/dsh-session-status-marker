@@ -5,7 +5,7 @@ description: 把 dsh-session-status-marker 的新版本从代码改动发布到 
 
 # 发布新版本到 npm
 
-> 文档版本 v1（2026-12-11，基于 1.3.1-rc.6 与 rc.7 的两次 CI 可信发布实测）。本 skill 只管发布链路；发布前的真实页面验收见 `release-acceptance` skill，先过验收再走这里。
+> 文档版本 v1.1（2026-12-11，基于 1.3.1-rc.6、rc.7 与 rc.8 三次 CI 可信发布实测，补上 PowerShell 下标签引用的坑）。本 skill 只管发布链路；发布前的真实页面验收见 `release-acceptance` skill，先过验收再走这里。
 
 ## 何时读
 准备把插件的新版本（`-rc.N` 或正式版）发到 npm 时读取。改完代码、跑过质量门之后读，不要拿它代替验收。
