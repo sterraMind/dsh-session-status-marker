@@ -620,3 +620,16 @@ rc.2 在 dev4090 真实页面上暴露两个缺陷：看板所有条目标题显
 截图：`.drafts/shots/rc5-card-light.png`、`.drafts/shots/rc5-tip-light.png`、`.drafts/shots/rc5-card-dark.png`、`.drafts/shots/rc5-tip-dark.png`。
 
 门禁：`pnpm run typecheck`、`pnpm run build` 退出码 0；`node --test --test-isolation=none tests/*.test.mjs` 实跑 208 项测试 / 47 个套件全部通过（1.3.1-rc.3 为 196 项 / 45 个套件）。本轮新增 `tests/tooltip.test.mjs` 六个用例，`tests/theme.test.mjs` 的卡面用例改为断言 `:has` 块只剩 `cursor: default`、整份 CSS 不出现卡面变量重定向。按发布政策，1.3.1-rc.5 只发布预版本，等用户真机验收后再决定转正。
+
+### 3.35 1.3.1-rc.8 浅色悬停卡外观（dev4090，2026-12-11）
+
+本轮复核用户确认的浅色主题悬停卡外观。被测包是分支 `rc7-style2` 的本地构建 `dist/dsh-session-status-marker-1.3.1-rc.8.tgz`，160,686 字节，SHA256 `6085e8635d36f8f2118dd10e11f2c9c0e8708567cc31cc67f6d09aaba6f594d5`。dev4090 的 DSH 版本 0.2.3-alpha.2，页面在浅色主题下打开，会话行来自真实侧栏列表。
+
+| 判据 | 做法 | 实测结果 | 截图 |
+|---|---|---|---|
+| 浅色卡面跟随主题 | 把指针移到一条已标记会话，打开悬停卡 | 卡面白底，与浅色页面一致；卡内标题、路径、时间、八格图标与标记说明文字层次清楚，不再是固定深灰 `#2C2C2E` | `dist/screens/rc8-card.png` |
+| 侧栏行外观 | 看侧栏会话列表 | 会话标题与时间正常显示，行的高度和间距没有因为插件改动而变形 | `dist/screens/rc8-sidebar.png` |
+
+未标记会话的灰字在代码里去掉了：`HoverCard.tsx` 在 `mark === null` 时不画说明文字，`StatusPicker.tsx` 的摘要同时留空；读屏用的隐藏文字保留。这一处没有单独留截图。
+
+门禁：本地 `pnpm run typecheck`、`pnpm run build` 退出码 0，`pnpm run test` 实跑 210 项测试 / 47 个套件全部通过。深色主题、触屏路径与跨进程持久化在 1.3.1-rc.6 的 §3.34 已验收，本轮改动只涉及客户端外观文件，没有触碰对应模块。

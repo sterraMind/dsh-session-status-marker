@@ -1,3 +1,50 @@
+## [1.3.1-rc.8] - 2026-12-11
+
+预版本。本版发布后 npm `rc` 标签指向这里。这一版把六个客户端文件恢复成用户认可的 1.3.1-rc.3 外观，浅色主题下悬停卡重新跟随页面背景，未标记会话不再显示那行灰字。发布由 `release.yml` 的 OIDC 可信发布完成。
+
+### 修复
+
+- **浅色主题悬停卡恢复 rc.3 外观**：`src/client/hover.module.css` 恢复成 1.3.1-rc.3 的实现，卡面重新读取 `--dsw-alias-hovercard-bg`，浅色页面里显示白底，不再是 1.3.1-rc.6 起的固定深灰 `#2C2C2E`。
+- **未标记会话不再显示灰字**：悬停卡与触屏状态面板在会话没有标记时只显示八格状态选择，不再画「此会话暂无标记」那行文字。读屏用的隐藏文字与气泡提示保留，无障碍信息不变。
+
+### 改进
+
+- **签名服务暂时故障时发布自动重试**：`release.yml` 遇到 `TLOG_CREATE_ENTRY_ERROR` 时按指数退避最多重试四次，只对这一个错误码重试。
+- **发布流程固化成 skill**：新增 `.dsh/skills/release-publish/SKILL.md`，记录版本判定、质量门、打包、标签、GitHub Release、CI 可信发布与 npm 核对六步以及已知坑。
+
+### 验证
+
+- `pnpm run typecheck`、`pnpm run build` 退出码 0，`pnpm run test` 实跑 210 项测试 / 47 个套件全部通过。
+- 打包产物 `dist/dsh-session-status-marker-1.3.1-rc.8.tgz` 为 160,686 字节，SHA256 `6085e8635d36f8f2118dd10e11f2c9c0e8708567cc31cc67f6d09aaba6f594d5`；解开 tgz 核对过版本号、`repository` 与 `lib/client.js` 里的 rc.3 样式特征。
+- dev4090 浅色主题实机截图见 `docs/acceptance-and-regression.md` §3.35，卡面白底、八格图标与文字层次清楚。
+
+## [1.3.1-rc.7] - 2026-12-11
+
+预版本，npm `rc` 标签曾指向这里。先把 `hover.module.css` 恢复成 1.3.1-rc.3，并去掉未标记会话的卡内灰字，同时给发布工作流加上签名服务重试。
+
+### 修复
+
+- **悬停卡卡面跟随主题**：`hover.module.css` 从 1.3.1-rc.3 的提交恢复，浅色页面里卡面显示白底。
+- **未标记会话不显示空标记说明**：`HoverCard.tsx` 在 `mark === null` 时不画说明文字，`StatusPicker.tsx` 的摘要同时留空。
+
+### 改进
+
+- **发布工作流对透明日志服务瞬时故障自动重试**：`release.yml` 在签名报 `TLOG_CREATE_ENTRY_ERROR` 时按指数退避最多重试四次。
+
+## [1.3.1-rc.6] - 2026-12-10
+
+预版本，现已由 1.3.1-rc.8 取代。把客户端界面退回到 1.3.1-rc.5 的提交 `7fb7eef`，去掉 1.4.0-rc.x 的配置页表单与窄屏触屏适配。
+
+### 新增
+
+- **发布工作流与手动触发入口**：从主分支取回 `.github/workflows/release.yml`，支持 release 事件与 `workflow_dispatch`，publish 任务走 OIDC 可信发布，预发布打 `rc` 标签。
+- **仓库信息与测试固定副本**：`package.json` 补 `repository` 字段满足 provenance 校验；`tests/action.test.mjs` 改读 `tests/fixtures/dsh-repo/` 的官方源码固定副本，CI 不再依赖本机 `.research` 镜像。
+
+### 验证
+
+- GitHub Actions 运行 `48473019399` 的 `validate` 与 `publish` 都是 success，npm `rc` 标签曾指向该版本。
+- dev4090 实机验收见 `docs/acceptance-and-regression.md` §3.34。
+
 ## [1.3.1-rc.5] - 2026-11-26
 
 预版本。这一版修掉七处用户在真机上直接看到的问题：浅色主题下的悬停卡是白底白字、设置页看板里大量会话显示「未命名会话」、卡内提示气泡画在目标上方且字体与官方不一致、设置页来回切换后看板停在「加载中」、被中断过的会话在继续运行后仍然顶着「已停止」、设置页标签条是硬边框方块且行右侧信息时有时无、悬停卡里八格提示跟着指针左右跳。注：1.3.1-rc.4 是本地验证版，没有发布到 npm 和 GitHub，这一版包含它的全部内容。
