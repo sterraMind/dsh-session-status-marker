@@ -67,6 +67,7 @@ description: 把 dsh-session-status-marker 的新版本从代码改动发布到 
 | npm 上查版本 404 但 CI 已绿 | staged publishing 传播延迟，等 10 到 14 分钟三视图重读 |
 | `Already up to date` 装上旧内容 | plugin remove 再 add，详见 release-acceptance |
 | 本地 npm 登录态失效 | 可信发布不依赖长期登录；本地 npm whoami 报错不影响 CI 发布 |
+| PowerShell 里 `git show ... vX.Y.Z^{commit}` 报 `ambiguous argument YwBv...` | 大括号被 PowerShell 解析成 base64，用单引号包住引用如 `git show -s --format=%H 'vX.Y.Z^{commit}'` |
 
 ## 版本管理
 - 本 skill 放 `<projectRoot>/.dsh/skills/release-publish/SKILL.md`，随插件仓库走 Git。
