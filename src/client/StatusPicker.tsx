@@ -213,10 +213,13 @@ export function StatusPicker({ sessionId, t, onPicked, itemRole, showSummary = f
   }
 
   /** Same wording the hover card uses, so both surfaces describe a mark identically. */
+  /** An unmarked session shows the cells alone, matching the hover card: a
+   * sentence saying there is no mark reads as a problem report above the exact
+   * controls that fix it. */
   const summary = !showSummary ? null : loading
     ? t('hover.loading')
     : mark === null
-      ? t('hover.empty')
+      ? null
       : mark.source === 'auto'
         ? t('hover.auto', { status: t(STATUS_META[mark.status].labelKey), reason: mark.autoReason ?? '' })
         : mark.source === 'agent'

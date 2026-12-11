@@ -136,17 +136,23 @@ export function SessionStatusHover({ sessionId, t }: HoverProps) {
   // status never silently drops the user's note.
   const tipStatus = hoveredStatus ?? mark?.status ?? null
   const tipLabel = tipStatus === null ? t('hover.empty') : t(STATUS_META[tipStatus].labelKey)
+  // An unmarked session shows the eight cells alone. The old heading read "no
+  // mark on this session" above the cells the user was about to use, which
+  // named a problem instead of offering the fix.
+  const heading = mark === null
+    ? null
+    : (
+      <div className={css.label}>
+        {mark.source === 'auto'
+          ? t('hover.auto', { status: t(meta!.labelKey), reason: mark.autoReason ?? '' })
+          : mark.source === 'agent'
+            ? t('hover.agent', { status: t(meta!.labelKey) })
+            : t('hover.manual', { status: t(meta!.labelKey) })}
+      </div>
+      )
   return (
     <div ref={rootRef} className={css.root} data-mark={mark ? 'present' : 'absent'} {...slotAnchor} {...guard}>
-      <div className={css.label}>
-        {mark === null
-          ? t('hover.empty')
-          : mark.source === 'auto'
-            ? t('hover.auto', { status: t(meta!.labelKey), reason: mark.autoReason ?? '' })
-            : mark.source === 'agent'
-              ? t('hover.agent', { status: t(meta!.labelKey) })
-              : t('hover.manual', { status: t(meta!.labelKey) })}
-      </div>
+      {heading}
       {mark?.note && !editing && <div className={css.note}>{t('hover.note', { note: mark.note.slice(0, 64) })}</div>}
       {/* One bubble for the whole rail: it is anchored to the 190px grid and
        * stays centered there, so moving across the eight 22px cells only swaps

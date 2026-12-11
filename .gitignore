@@ -25,3 +25,6 @@ Thumbs.db
 # Local agent tooling state (team inbox, serena project config)
 .agent-teams/
 .serena/
+
+# Packed artifacts written by pnpm pack --out dist/
+dist/

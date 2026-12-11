@@ -140,8 +140,40 @@ jobs:
         run: |
           set -euo pipefail
 
-          if [ "$PRERELEASE" = "true" ]; then
-            npm publish "$RUNNER_TEMP/package.tgz" --tag rc --access public --provenance
-          else
-            npm publish "$RUNNER_TEMP/package.tgz" --access public --provenance
-          fi
+          # Rekor, the Sigstore transparency log behind --provenance, answers 5xx
+          # often enough that a healthy publish dies on TLOG_CREATE_ENTRY_ERROR.
+          # Retry only that class of failure; every other error is reported at once.
+          attempt=1
+          max_attempts=4
+          backoff=15
+
+          while true; do
+            log_file="$RUNNER_TEMP/npm-publish-$attempt.log"
+            set +e
+            if [ "$PRERELEASE" = "true" ]; then
+              npm publish "$RUNNER_TEMP/package.tgz" --tag rc --access public --provenance 2>&1 | tee "$log_file"
+            else
+              npm publish "$RUNNER_TEMP/package.tgz" --access public --provenance 2>&1 | tee "$log_file"
+            fi
+            status=${PIPESTATUS[0]}
+            set -e
+
+            if [ "$status" -eq 0 ]; then
+              exit 0
+            fi
+
+            if grep -Eq 'cannot publish over|already published' "$log_file"; then
+              echo "::warning::The registry already holds this version; treating it as published."
+              exit 0
+            fi
+
+            if [ "$attempt" -ge "$max_attempts" ] || ! grep -Eq 'TLOG_CREATE_ENTRY_ERROR|error creating tlog entry|transparency log' "$log_file"; then
+              echo "::error::npm publish failed on attempt $attempt of $max_attempts"
+              exit "$status"
+            fi
+
+            echo "Transparency log unavailable on attempt $attempt of $max_attempts; retrying in ${backoff}s."
+            sleep "$backoff"
+            attempt=$((attempt + 1))
+            backoff=$((backoff * 2))
+          done
