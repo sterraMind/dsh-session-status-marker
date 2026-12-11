@@ -35,11 +35,9 @@
  */
 
 import { useEffect, useId, useState } from 'react'
-import type { SyntheticEvent } from 'react'
+import type { KeyboardEvent, SyntheticEvent } from 'react'
 import css from './overview.module.css'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
-import { SegmentedTabs, type SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives'
 import { STATUS_META } from '../contracts.js'
 import type { OverviewResponse, StatusGroup, UnmarkedSessions } from '../contracts.js'
 
@@ -158,19 +156,12 @@ function GroupBlock({ group, t }: { group: StatusGroup; t: StatusOverviewInjecte
       <ul className={css.list}>
         {group.entries.map((entry) => (
           <li key={entry.sessionId} className={css.row}>
-            {/* The right column always carries the update time, so a reader
-              * can scan one column for "when". The note is a second line under
-              * the title instead of sharing that column. */}
-            <div className={css.rowMain}>
-              <Tooltip label={entry.title ?? entry.sessionId} side="bottom" portal delayMs={400} onlyWhenClipped>
-                <span className={css.rowTitle}>
-                  {entry.title ?? t('overview.noTitle')}
-                </span>
-              </Tooltip>
-              {entry.note ? <span className={css.rowNote}>{entry.note}</span> : null}
-            </div>
+            <span className={css.rowTitle} title={entry.title ?? entry.sessionId}>
+              {entry.title ?? t('overview.noTitle')}
+            </span>
             <span className={css.rowMeta}>
-              {t('overview.updatedAt', { time: formatTime(entry.updatedAtMs) })}
+              {entry.note ? entry.note.slice(0, 48) : ''}
+              {entry.note ? ' · ' : ''}{t('overview.updatedAt', { time: formatTime(entry.updatedAtMs) })}
             </span>
           </li>
         ))}
@@ -189,13 +180,9 @@ function UnmarkedBlock({ unmarked, t }: { unmarked: UnmarkedSessions; t: StatusO
       <ul className={css.list}>
         {unmarked.entries.map((entry) => (
           <li key={entry.sessionId} className={css.row}>
-            <div className={css.rowMain}>
-              <Tooltip label={entry.title ?? entry.sessionId} side="bottom" portal delayMs={400} onlyWhenClipped>
-                <span className={css.rowTitle}>
-                  {entry.title ?? t('overview.noTitle')}
-                </span>
-              </Tooltip>
-            </div>
+            <span className={css.rowTitle} title={entry.title ?? entry.sessionId}>
+              {entry.title ?? t('overview.noTitle')}
+            </span>
             <span className={css.rowMeta}>
               {t('overview.updatedAt', { time: formatTime(entry.updatedAtMs) })}
             </span>
@@ -211,42 +198,12 @@ type StatusBoardProps = {
   readonly fetchOverview: StatusOverviewInjected['fetchOverview']
 }
 
-/** Last successful board payload, kept across mounts of the section. */
-interface BoardSnapshot {
-  readonly groups: readonly StatusGroup[]
-  readonly unmarked: UnmarkedSessions
-  readonly totalMarked: number
-  /** Revision of that payload, so the next mount can poll conditionally. */
-  readonly revision: string | undefined
-}
-
-/**
- * Board payload of the last successful load.
- *
- * The settings shell renders only the active section
- * (`ui-settings-general` `SettingsRoot`: `renderSlot('settings.section', …,
- * { only: active })`), so navigating away and back unmounts this component and
- * a fresh instance starts with empty state. Before this cache existed every
- * remount showed "loading" until its own first response arrived; on a store
- * with hundreds of sessions that window is long enough to read as a board that
- * never loads. Keeping the last payload module-scoped lets a remount paint the
- * previous board immediately and refresh in the background, and lets the
- * `?since=` revision survive the remount.
- *
- * Deliberately not persisted (no localStorage): it is a paint cache for one
- * page session, and a stale board from a previous app run would be worse than
- * a short spinner.
- */
-let cachedBoard: BoardSnapshot | undefined
-
 /** Tab one: the read-only status board and its polling loop. */
 function StatusBoard({ t, fetchOverview }: StatusBoardProps) {
-  const [groups, setGroups] = useState<readonly StatusGroup[]>(() => cachedBoard?.groups ?? [])
-  const [unmarked, setUnmarked] = useState<UnmarkedSessions>(() => cachedBoard?.unmarked ?? { count: 0, entries: [] })
-  const [totalMarked, setTotalMarked] = useState(() => cachedBoard?.totalMarked ?? 0)
-  // A remount that already has a payload paints it instead of a spinner: the
-  // board only blocks on the first load of the whole page session.
-  const [loading, setLoading] = useState(() => cachedBoard === undefined)
+  const [groups, setGroups] = useState<readonly StatusGroup[]>([])
+  const [unmarked, setUnmarked] = useState<UnmarkedSessions>({ count: 0, entries: [] })
+  const [totalMarked, setTotalMarked] = useState(0)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
 
   // One mount: fetch immediately, then poll; pause while hidden, refresh on visible.
@@ -267,7 +224,7 @@ function StatusBoard({ t, fetchOverview }: StatusBoardProps) {
     // `revision` from the last full response, sent back as `?since=` so the
     // Host can answer `unchanged` when the board did not change. Stays
     // `undefined` (and is never sent) when the Host omits the field.
-    let lastRevision: string | undefined = cachedBoard?.revision
+    let lastRevision: string | undefined = undefined
     let inFlight = false
 
     /**
@@ -310,13 +267,9 @@ function StatusBoard({ t, fetchOverview }: StatusBoardProps) {
         // older than the conditional-refresh contract) is tolerated and simply
         // never sent.
         lastRevision = data.revision
-        const nextUnmarked = data.unmarked ?? { count: 0, entries: [] }
-        // The paint cache follows every payload that is actually rendered, so a
-        // remount shows exactly the board the user last saw.
-        cachedBoard = { groups: data.groups, unmarked: nextUnmarked, totalMarked: data.totalMarked, revision: data.revision }
         setGroups(data.groups)
         setTotalMarked(data.totalMarked)
-        setUnmarked(nextUnmarked)
+        setUnmarked(data.unmarked ?? { count: 0, entries: [] })
         setError(false)
       } catch {
         // A failed load widens the next tick's retry window (Full Jitter, see
@@ -355,28 +308,17 @@ function StatusBoard({ t, fetchOverview }: StatusBoardProps) {
     }
   }, [fetchOverview])
 
-  // First load of the page session only: the tab strip and the config tab are
-  // already usable, and the board area shows placeholder rows rather than one
-  // centred "loading" line, so the section never reads as a blank page.
   if (loading) {
-    return (
-      <div className={css.board} aria-busy="true" aria-label={t('hover.loading')}>
-        {[0, 1, 2, 3].map((index) => (
-          <div key={index} className={css.skeletonRow} />
-        ))}
-      </div>
-    )
+    return <div className={css.loading}>{t('hover.loading')}</div>
   }
-  const hasBoard = totalMarked > 0 || unmarked.count > 0
-  // A failure with nothing painted yet is the only case that replaces the
-  // board; with a cached payload the rows stay and the hint below reports it.
-  if (error && !hasBoard) {
+  if (error) {
     return <div className={css.loading}>{t('hover.error')}</div>
+  }
+  if (totalMarked === 0 && unmarked.count === 0) {
+    return <div className={css.empty}>{t('overview.empty')}</div>
   }
   return (
     <>
-      {error ? <div className={css.stale}>{t('hover.error')}</div> : null}
-      {!hasBoard ? <div className={css.empty}>{t('overview.empty')}</div> : null}
       {groups.map((group) => <GroupBlock key={group.status} group={group} t={t} />)}
       <UnmarkedBlock unmarked={unmarked} t={t} />
     </>
@@ -454,7 +396,12 @@ function ConfigPanel({ t, config }: ConfigPanelProps) {
 }
 
 /** The two pages of this section, in tab order. */
-type TabId = 'overview' | 'config'
+const TABS = [
+  { id: 'overview', labelKey: 'overview.nav' },
+  { id: 'config', labelKey: 'config.tab' },
+] as const
+
+type TabId = (typeof TABS)[number]['id']
 
 export function StatusOverview(props: StatusOverviewProps) {
   const { t, fetchOverview, config } = props
@@ -469,18 +416,49 @@ export function StatusOverview(props: StatusOverviewProps) {
   }
   const guard = { onClick: stop, onKeyDown: stop }
 
-  // The host's own SegmentedTabs owns the roving tab stop, the arrow/Home/End
-  // keys, and the sliding indicator; the panels below stay ours, matched by
-  // `panelId`.
-  const tabItems: [SegmentedTab<TabId>, ...SegmentedTab<TabId>[]] = [
-    { value: 'overview', label: t('overview.nav'), id: `${tabsId}-overview`, panelId: `${tabsId}-overview-panel` },
-    { value: 'config', label: t('config.tab'), id: `${tabsId}-config`, panelId: `${tabsId}-config-panel` },
-  ]
+  /**
+   * Roving tab stop plus arrow/Home/End selection, mirroring the shell's
+   * `SegmentedTabs` so the page behaves like the tabs elsewhere in the panel.
+   */
+  function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number): void {
+    let next: number
+    switch (event.key) {
+      case 'ArrowLeft': next = (index + TABS.length - 1) % TABS.length; break
+      case 'ArrowRight': next = (index + 1) % TABS.length; break
+      case 'Home': next = 0; break
+      case 'End': next = TABS.length - 1; break
+      default: return
+    }
+    event.preventDefault()
+    const nextTab: (typeof TABS)[number] | undefined = TABS[next]
+    if (nextTab === undefined) return
+    // Focus follows selection, and only the selected tab is a tab stop.
+    const tablist = event.currentTarget.parentElement
+    tablist?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus()
+    setTab(nextTab.id)
+  }
 
   return (
     <div className={css.page} {...guard}>
       <div className={css.title}>{t('overview.title')}</div>
-      <SegmentedTabs items={tabItems} value={tab} onChange={setTab} label={t('overview.nav')} />
+      <div role="tablist" aria-label={t('overview.nav')} className={css.tabList}>
+        {TABS.map((item, index) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            id={`${tabsId}-${item.id}`}
+            className={tab === item.id ? css.tabSelected : css.tab}
+            aria-selected={tab === item.id}
+            aria-controls={`${tabsId}-${item.id}-panel`}
+            tabIndex={tab === item.id ? 0 : -1}
+            onClick={() => { setTab(item.id) }}
+            onKeyDown={(event) => { onTabKeyDown(event, index) }}
+          >
+            {t(item.labelKey)}
+          </button>
+        ))}
+      </div>
       <div
         role="tabpanel"
         id={`${tabsId}-overview-panel`}
