@@ -7,8 +7,8 @@
 | 项目 | 当前状态 | 说明 |
 |---|---|---|
 | 主仓库待发版本 | `1.4.0-rc.2` | main 分支的 package.json 仍是该版本；1.4.x 系列没有上 npm |
-| 分发渠道当前版本 | `1.3.1-rc.8` | 从分支 `rc7-style2` 发布，内容是 1.3.1-rc.3 的六个客户端文件，未标记会话不再显示灰字 |
-| npm `latest` | `1.3.0` | 未因预发布变动 |
+| 分发渠道当前版本 | `1.3.1`（待 CI 发布） | 从分支 `rc7-style2` 打标签，内容与 1.3.1-rc.8 相同，保留用户认可的 rc.3 外观 |
+| npm `latest` | `1.3.0` → `1.3.1`（待 CI 发布） | 正式版发布不带 `--tag rc`，可信发布成功后 `latest` 指向 1.3.1 |
 | npm `rc` | `1.3.1-rc.8` | 2026-12-11 20:00 UTC+8 在官方源确认，CI 运行 `48777653306` 的 validate 与 publish 都是 success |
 | npm `next` | 未使用 | 保留给实验性版本 |
 | npm 已移除版本 | `1.3.1-rc.5`、`1.4.0-rc.2` | 用户在交互终端执行 unpublish |
@@ -16,7 +16,7 @@
 | GitHub Release `v1.3.1-rc.7` | 已发布，prerelease | npm `rc` 曾指向该版本 |
 | GitHub Release `v1.4.0-rc.1` | 已发布，prerelease | 只在 GitHub，未上 npm |
 | 实机验收 | dev4090 浅色主题通过（2026-12-11） | 卡面白底、八格图标与文字层次清楚，见 `docs/acceptance-and-regression.md` §3.35 |
-| 待处理 | 用户桌面端验收 `1.3.1-rc.8`；`v1.4.0-rc.1` 与 `v1.4.0-rc.2` 标签与 Release 去留待用户决定 | 正式版发布须等用户实际前端验收通过 |
+| 待处理 | 正式版 1.3.1 的 GitHub Release 与 CI 可信发布；坏样式版本清单待用户确认后从 GitHub 回退 | dev4090 浅色主题实机验收已通过，用户已明确要求直接发布 1.3.1 |
 
 更新本页前，先用 npm 与 GitHub 的实际状态核对分发标签和 Release。每次发布按 `docs/release-process.md` §7.2 第 17 步更新本页。
 
