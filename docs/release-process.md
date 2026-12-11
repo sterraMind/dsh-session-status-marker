@@ -273,12 +273,12 @@ npm 走暂存发布流程，命令输出 `+ name@version` 只代表请求被接�
 
 ### 10.1 分发标签与版本
 
-下表于 2026-11-24 用 `npm view dsh-session-status-marker dist-tags` 核对。
+下表于 2026-12-11 20:35（Asia/Shanghai）用 `npm view dsh-session-status-marker dist-tags` 核对。
 
 | 分发标签 | 指向版本 | 状态 | 说明 |
 |---|---|---|---|
-| `latest` | 1.3.0 | 正式版 | 用户已在 2026-11-24 在 DSH 0.2.3-alpha.2 上实际验收，普通安装得到这个版本 |
-| `rc` | 1.3.0-rc.6 | 预发布 | 2026-11-24 上线，修 DSH 0.2.3-alpha 兼容（`engines.dsh` 预发布比较器 + 官方 `sessionStatus` 服务名冲突），仅供追溯 |
+| `latest` | 1.3.1 | 正式版 | 2026-12-11 20:35 上线，内容与 1.3.1-rc.8 一致，保留用户认可的 rc.3 外观；普通安装得到这个版本 |
+| `rc` | 1.3.1-rc.8 | 预发布 | 2026-12-11 上线，内容与正式版 1.3.1 相同，作为预发布记录保留 |
 | `next` | 未使用 | 保留 | 供实验性改动使用 |
 
 ### 10.2 下一次发布计划
@@ -307,6 +307,12 @@ npm 走暂存发布流程，命令输出 `+ name@version` 只代表请求被接�
 - 分发执行按 docs/distribution-plan.md 走：仓库话题已加，六个目录站与三个社区渠道待 1.3.0 转正后执行。
 - `CHANGELOG.md` 的「验证」「发布」两个标题需要在下次发布时按 §6.3 归并。
 - 提交信息风格不统一的历史记录不做回溯修改，新提交按 `CONTRIBUTING.md` 的提交规范执行。
+
+### 10.4 正式版 1.3.1 发布记录
+
+2026-12-11 20:30（Asia/Shanghai）从分支 `rc7-style2` 发布正式版 1.3.1。提交 `5c8f0fb`，附注标签 `v1.3.1`，GitHub Release 非 prerelease；本地打包产物 `dsh-session-status-marker-1.3.1.tgz` 为 160,683 字节，SHA256 `498BC38193082FCE5FFE5DC704F2C4A98B27B9C334222069ECAE1309F12E0A51`，已上传到该 Release。CI 运行 `48782954806` 的 validate 与 publish 都是 success，publish 日志出现 shasum `7b0f7a8fb62665c9f02961d668e6f6b5c40aefda` 和 `+ dsh-session-status-marker@1.3.1`。
+
+这次签名遇到一次 `TLOG_CREATE_ENTRY_ERROR`，工作流按退避重试后成功，不需要重建 Release。发布后约两分钟官方源可见，`latest` 由 1.3.0 切到 1.3.1，`rc` 保持 1.3.1-rc.8。若用户要求按 GitHub Release 安装旧预发布包，需要注意坏样式版本 `v1.3.1-rc.5`、`v1.3.1-rc.6`、`v1.3.1-rc.7` 与 `v1.4.0-rc.1` 的 Release 和远端标签已经按用户要求删除，保留 `v1.3.1-rc.3`、`v1.3.1-rc.8` 与正式版。
 
 ---
 
