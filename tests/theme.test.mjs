@@ -53,36 +53,29 @@ describe('stylesheet contract', () => {
     expect(badge).toMatch(/height:\s*16px/)
   })
 
-  // Regression: the host paints its session-row hover card with the fixed-dark
-  // `--dsw-alias-hovercard-*` aliases in both theme blocks (design-platform.css
-  // 182/306 and the hovercard alias set), so the card is a dark floating surface
-  // on purpose. 1.3.1-rc.3/rc.4 re-pointed that surface at `--dsw-alias-bg-layer-2`
-  // and the light theme resolved it to white — a white card with near-white text
-  // over a dark window. The card surface and the host's own title/path/time rows
-  // are therefore left untouched: we only reset the copy cursor and read the
-  // card aliases from our own markup.
-  it('leaves the host hover card surface untouched, scoped by :has', () => {
+  // The host paints its session-row hover card with a fixed-dark surface in both
+  // themes. 1.3.1-rc.3 retargets that whole card from our scoped slot: the
+  // surface reads `--dsw-alias-bg-layer-2`, and the host's own title/path/time/
+  // status lines read the theme label aliases, so light shows a light card and
+  // dark a dark one. 1.3.1-rc.5 and rc.6 dropped the retarget and the card stayed
+  // dark on a light page. The assertions below pin the retarget back on.
+  it('retargets the host hover card surface to the theme layer, scoped by :has', () => {
     const scope = HOVER_CSS.match(/\[class\*=['"]card['"]\]:has\(\[data-status-slot\]\)\s*\{([^}]*)\}/)
     expect(scope !== null).toBe(true)
     expect(scope[1]).toMatch(/cursor:\s*default/)
-    expect(scope[1]).not.toMatch(/--dsw-alias-hovercard-bg/)
-    expect(scope[1]).not.toMatch(/--dsw-hovercard-bg/)
-    expect(scope[1]).not.toMatch(/--dsw-alias-hovercard-label-/)
-    expect(HOVER_CSS).not.toMatch(/--dsw-alias-hovercard-bg:\s*var\(/)
+    expect(scope[1]).toMatch(/--dsw-alias-hovercard-bg:\s*var\(--dsw-alias-bg-layer-2\)\s*!important/)
+    expect(scope[1]).toMatch(/--dsw-hovercard-bg:\s*var\(--dsw-alias-bg-layer-2\)\s*!important/)
     for (const line of ['hoverTitle', 'hoverPath', 'hoverTime', 'hoverStatus']) {
-      expect(HOVER_CSS).not.toMatch(new RegExp(`\\[class\\*=['"]${line}['"]\\]`))
+      expect(HOVER_CSS).toMatch(new RegExp(`\\[class\\*=['"]${line}['"]\\]`))
     }
   })
 
-  // Our block sits on that surface, so it reads the card's label aliases. The
-  // fallback has to be the host's static palette, so a build that predates the
-  // aliases still renders light text instead of inheriting the page ink onto a
-  // dark card.
-  it('paints our own panel with the card label aliases, falling back to the static palette', () => {
-    expect(HOVER_CSS).toMatch(/var\(--dsw-alias-hovercard-label-primary,\s*var\(--dsw-static-neutral-bluish-00\)\)/)
-    expect(HOVER_CSS).toMatch(/var\(--dsw-alias-hovercard-label-secondary,\s*var\(--dsw-static-neutral-bluish-300\)\)/)
-    expect(HOVER_CSS).toMatch(/var\(--dsw-alias-hovercard-label-tertiary,\s*var\(--dsw-static-neutral-bluish-400\)\)/)
-    expect(HOVER_CSS).not.toMatch(/var\(--dsw-alias-hovercard-label-[a-z]+,\s*var\(--dsw-alias-label-/)
+  // Our panel sits on that retargeted surface, so its own ink reads the page
+  // theme label aliases rather than the host's fixed-dark card aliases.
+  it('paints our own panel with the page theme label aliases', () => {
+    expect(HOVER_CSS).toMatch(/color:\s*var\(--dsw-alias-label-primary\)/)
+    expect(HOVER_CSS).toMatch(/color:\s*var\(--dsw-alias-label-secondary\)/)
+    expect(HOVER_CSS).not.toMatch(/--dsw-alias-hovercard-label-/)
   })
 
   it('gives every status a theme-aware hover color', () => {
@@ -125,9 +118,10 @@ describe('stylesheet contract', () => {
     expect(cell).toMatch(/box-sizing:\s*border-box/)
     expect(cell).toMatch(/width:\s*22px/)
     // 8 * 22 + 7 * 2 = 190px inside the card's 212px content box (244px card,
-    // 16px horizontal padding). A fixed 8-column grid keeps that true without
-    // depending on flex-wrap behaviour at the user's font size.
+    // 16px horizontal padding). flex-wrap keeps the cells on one line at the
+    // card's width and lets them fall to a second line only if the user's font
+    // size widens the glyphs.
     expect(block(HOVER_CSS, '\\.grid')).toMatch(/gap:\s*2px/)
-    expect(block(HOVER_CSS, '\\.grid')).toMatch(/grid-template-columns:\s*repeat\(8,\s*22px\)/)
+    expect(block(HOVER_CSS, '\\.grid')).toMatch(/flex-wrap:\s*wrap/)
   })
 })
