@@ -1,0 +1,83 @@
+---
+name: release-publish
+description: 把 dsh-session-status-marker 的新版本从代码改动发布到 npm。覆盖版本递增、本地质量门、打包、Git 标签与 GitHub Release、release.yml 触发的 CI 可信发布、npm 核对以及已知坑。发布任何 -rc.N 或正式版前按此执行。
+---
+
+# 发布新版本到 npm
+
+> 文档版本 v1（2026-12-11，基于 1.3.1-rc.6 与 rc.7 的两次 CI 可信发布实测）。本 skill 只管发布链路；发布前的真实页面验收见 `release-acceptance` skill，先过验收再走这里。
+
+## 何时读
+准备把插件的新版本（`-rc.N` 或正式版）发到 npm 时读取。改完代码、跑过质量门之后读，不要拿它代替验收。
+
+## 前置条件
+- 真实页面验收已通过，改动涉及 `src/client/` 时尤其如此，判据见 `release-acceptance`。
+- 本地质量门全绿：`pnpm run typecheck`、`pnpm run build`、`pnpm run test` 三条 EXIT=0。测试基线以当前命令输出为准，不写死数字。
+- gh 已登录有仓库 admin/maintain/push 权限的账号，token scopes 含 `workflow`。推 `.github/workflows/` 下的文件没有 workflow scope 会被远端拒收。
+- npm Trusted Publishing 已配好：npmjs.com 包设置里 Organization/user、Repository、Workflow filename（`release.yml`）准确，Environment 留空，Allowed actions 勾 `npm publish`。配置创建后不能编辑，只能删除重建。
+- Node ≥ 22.14.0 且 npm CLI ≥ 11.5.1（CI 用 Node 24.9.0，满足）。
+
+## 步骤
+
+### 1. 定版本
+- 预发布递增 `-rc.N`：仅修文案或样式且公共契约未变，递增修订号后的 rc 标识，例如 `1.3.1-rc.7 → 1.3.1-rc.8`。契约是否变化的判定见 `docs/release-process.md` §2。
+- 只改 `package.json` 的 `version`。确认 `repository` 字段是准确的 GitHub 地址，例如 `git+https://github.com/sterraMind/dsh-session-status-marker.git`。这个字段空着会让 provenance 校验报 E422。
+- 在 `CHANGELOG.md` 与 `VERSION_STATUS.md` 写对应版本条目，正式版才改 `latest`，预发布只动 `rc`。
+
+### 2. 本地质量门与打包
+- 依次跑 `pnpm run typecheck`、`pnpm run build`、`pnpm run test`，三条都要 EXIT=0。
+- `pnpm pack --out dist/%s-%v.tgz`，产物落在 `dist/`（已被 .gitignore 忽略）。记录文件名、字节数与 SHA256 到发布记录，不写进 `AGENTS.md`。
+- 反证打包内容：解开 tgz 核对 `package.json` 的 version 与 repository、`lib/client.js` 里有没有本次改动的特征串。
+
+### 3. 提交与打标签
+- 提交改动，commit message 用 Conventional Commits。共享文件（`AGENTS.md`、`README.md`、`CHANGELOG.md`、`package.json`）由主会话独占修改。
+- 推分支到远端。标签用附注标签：`git tag -a v<version> -m 'chore(release): <version>' <commit>`，再 `git push origin v<version>`。
+- 标签必须指向包含 `release.yml` 的提交。旧标签早于工作流文件加入时，`release: published` 事件按标签提交解析工作流，文件不存在就静默跳过，不会触发任何运行。这种情况用 `workflow_dispatch` 手动指定 tag 触发。
+
+### 4. 建 GitHub Release
+- `gh release create v<version> <tgz> --prerelease --verify-tag --notes-file <notes>`，预发布必须带 `--prerelease`，正式版不带。
+- Release 正文写本次改动、验收证据路径、dist-tag 说明；不要写凭据、口令、内网地址或占位符。推送前 `git grep` 核对。
+- Release 发布会触发 `.github/workflows/release.yml`。没有运行就按上一节的旧标签问题排查。
+
+### 5. CI 可信发布
+- `gh run list --event release` 找到对应运行，看 `validate` 与 `publish` 两个 job。
+- `publish` job 必须有 `permissions: id-token: write`，且 `environment:` 与 npm 侧 Environment 严格一致（当前配置两边都留空）。工作流里写了 `environment: npm` 而 npm 侧留空会报 E404，把 environment 行删掉即可。
+- 发布命令是 `npm publish <tgz> --tag rc --access public --provenance`（预发布），正式版去掉 `--tag rc`。不需要 `NPM_TOKEN`。
+- 偶发失败：`TLOG_CREATE_ENTRY_ERROR` 加 `(500) unexpected result from transparency log` 是 Rekor/Sigstore 的瞬时错误，包未落 registry。按指数退避最多重试四次，只对这个错误码重试，不要对全部失败重试。修好后重建 Release 或 `workflow_dispatch` 重跑。
+
+### 6. npm 核对
+- `npm view dsh-session-status-marker dist-tags`：预发布应显示 `rc: <version>`，`latest` 不动；正式版更新 `latest`。
+- `npm view dsh-session-status-marker@<version> version` 与 tarball 直链下载成功，才算上线。
+- npm 的 staged publishing 有传播延迟：`+ name@version` 与 PUT 202 只代表接受，约 10 到 14 分钟才在官方源可见。判据是三视图独立重读一致，早读到的 404 是中间态，不要据此重发。
+
+## 验收判据
+- 三条本地质量门 EXIT=0，tgz 内容与版本、repository 一致。
+- CI 运行 `validate` 与 `publish` 两个 job 都 success。
+- npm dist-tags 指向新版本，tarball 可下载，版本号与标签一致。
+- 文档（CHANGELOG、VERSION_STATUS、dist 发布记录）同步完成，无凭据泄露。
+
+## 坑速查
+| 现象 | 规避 |
+|---|---|
+| 推工作流文件被拒 `refusing to allow an OAuth App to create or update workflow` | gh 设备码授权补 workflow scope |
+| release 事件不触发任何运行 | 检查标签提交是否早于 release.yml；用 workflow_dispatch 指定 tag |
+| 发布报 E404 `Not found - PUT https://registry.npmjs.org/...` | 工作流 environment 与 npm 侧 Environment 不一致；两边都留空 |
+| 发布报 E422 `Failed to validate repository information` | package.json 缺 repository 或地址不匹配 provenance |
+| `TLOG_CREATE_ENTRY_ERROR` 500 | Rekor 瞬时错误，指数退避重试，只针对这个错误码 |
+| npm 上查版本 404 但 CI 已绿 | staged publishing 传播延迟，等 10 到 14 分钟三视图重读 |
+| `Already up to date` 装上旧内容 | plugin remove 再 add，详见 release-acceptance |
+| 本地 npm 登录态失效 | 可信发布不依赖长期登录；本地 npm whoami 报错不影响 CI 发布 |
+
+## 版本管理
+- 本 skill 放 `<projectRoot>/.dsh/skills/release-publish/SKILL.md`，随插件仓库走 Git。
+- frontmatter 只写 name 与 description（DSH 不解析 version/author）；文档头维护「文档版本 + 对应插件版本 + 最后更新」。
+- 每次发布后把新踩的坑补进「坑速查」，变更写进 `CHANGELOG.md` 的 `[Unreleased]`。
+- 发布记录、截图路径与凭据检查结论只进 `docs/release-process.md` 与 `docs/acceptance-and-regression.md`，不进 CHANGELOG。
+
+## 参考
+- `docs/release-process.md`（版本规则、分发标签、发布流程、当前版本状态）
+- `docs/acceptance-and-regression.md`（真实页面验收证据）
+- `.dsh/skills/release-acceptance/SKILL.md`（发布前实机验收）
+- `.research/dsh-repo/docs/subsystems/skills.md`（DSH skill 规范权威）
+- https://docs.npmjs.com/trusted-publishers/ （npm 可信发布官方文档，外部资料只用于背景，官方行为以仓库镜像为准）
+
