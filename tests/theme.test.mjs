@@ -70,6 +70,25 @@ describe('stylesheet contract', () => {
     }
   })
 
+  // 1.4.0 makes our section read as part of the card. The host draws its title
+  // at 14px/20px and its status line in the tertiary tone, and stacks those
+  // lines on a 20px line box with an 8px gap (`Rows.module.css:404-444`). The
+  // plugin used to shrink the title to the 13px tooltip step and lift the
+  // status line to the secondary tone, which made the slot look like a smaller,
+  // denser block wedged into the host card.
+  it('repeats the host card type scale inside our slot', () => {
+    const title = HOVER_CSS.match(/\[class\*='hoverTitle'\]\s*\{([^}]*)\}/)
+    expect(title !== null).toBe(true)
+    expect(/\bfont\s*:/.test(title[1])).toBe(false)
+    const status = HOVER_CSS.match(/\[class\*='hoverStatus'\]\s*\{([^}]*)\}/)
+    expect(status !== null).toBe(true)
+    expect(status[1]).toMatch(/color:\s*var\(--dsw-alias-label-tertiary\)\s*!important/)
+    const root = HOVER_CSS.match(/\.root\s*\{([^}]*)\}/)
+    expect(root !== null).toBe(true)
+    expect(root[1]).toMatch(/gap:\s*8px/)
+    expect(root[1]).toMatch(/line-height:\s*20px/)
+  })
+
   // Our panel sits on that retargeted surface, so its own ink reads the page
   // theme label aliases rather than the host's fixed-dark card aliases.
   it('paints our own panel with the page theme label aliases', () => {

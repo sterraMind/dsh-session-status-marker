@@ -18,9 +18,12 @@
  * Our panel keeps a transparent background and uses theme-alias text and status
  * colors, so it sits on the single themed card surface without a seam.
  *
- * Typography: the host's session-title line is one step larger than the official
- * tooltips around the sidebar, so the same rule below gives the title line the
- * tooltip type step (13px/20px, weight 400).
+ * Typography: our section repeats the host card's own type scale. The title line
+ * stays at the host's 14px/20px, the status line keeps the host's tertiary tone,
+ * and the column uses the host's 8px gap and 20px line box, so the section reads
+ * as part of the card instead of a smaller, denser block inside it. Only the ink
+ * colors move to theme aliases, because the surface above is retargeted to the
+ * theme layer and the host's fixed-light label aliases would vanish on it.
  *
  * `.root::before` is the anchor-to-card bridge: the compact hover card offers
  * only a 200 ms pointer grace across the eight-pixel gap and no bridge element,
@@ -45,21 +48,24 @@
   cursor: default;
 }
 
-/* Official tooltips set their label to 13px/20px at weight 400
- * (`Tooltip.module.css:19-20`; the `--dsw-font-xs-13` step in
- * `gradient-shadow-text.css:234-239`). The host title line is 14px/20px, so the
- * card reads one step larger than the tooltips in the same sidebar. Apply the
- * theme's type step instead of copying the pixel values, so a scale change moves
- * both together. */
+/* The host title line is 14px/20px (`Rows.module.css:410-416`). Keep that size
+ * and change only the ink: the host paints the line with its fixed-light card
+ * label alias, which disappears on the light surface this slot retargets the
+ * card to. */
 [class*='card']:has([data-status-slot]) [class*='hoverTitle'] {
-  font: var(--dsw-font-xs-13) !important;
   color: var(--dsw-alias-label-primary) !important;
 }
 
 [class*='card']:has([data-status-slot]) [class*='hoverPath'],
-[class*='card']:has([data-status-slot]) [class*='hoverTime'],
-[class*='card']:has([data-status-slot]) [class*='hoverStatus'] {
+[class*='card']:has([data-status-slot]) [class*='hoverTime'] {
   color: var(--dsw-alias-label-secondary) !important;
+}
+
+/* The host status line is the tertiary tone (`Rows.module.css:437-444`), one
+ * step quieter than path and time. Keep that step so our section sits in the
+ * same hierarchy as the lines the card already draws. */
+[class*='card']:has([data-status-slot]) [class*='hoverStatus'] {
+  color: var(--dsw-alias-label-tertiary) !important;
 }
 
 /* The host card is `copyable` for sessions with a title, so the official
@@ -72,11 +78,14 @@
   position: relative;
   cursor: default;
   font-size: 12px;
-  line-height: 1.4;
+  /* The host stacks title, path, time and status on a 20px line box with an
+   * 8px gap (`Rows.module.css:404-444`). Our section is one child of that
+   * column, so it repeats the same rhythm internally. */
+  line-height: 20px;
   color: var(--dsw-alias-label-primary);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
 }
 
 .root::before {
@@ -137,7 +146,6 @@
   background: transparent;
   color: var(--dsw-alias-label-secondary);
   font: inherit;
-  font-size: 11px;
   cursor: pointer;
   opacity: 0.85;
 }
@@ -170,8 +178,7 @@
   background: var(--dsw-alias-bg-layer-1);
   color: var(--dsw-alias-label-primary);
   font: inherit;
-  font-size: 11px;
-  line-height: 17px;
+  line-height: 18px;
 }
 
 .noteInput::placeholder {
@@ -192,7 +199,6 @@
   background: transparent;
   color: var(--dsw-alias-label-secondary);
   font: inherit;
-  font-size: 11px;
   cursor: pointer;
 }
 
@@ -212,7 +218,6 @@
   display: flex;
   gap: 2px;
   flex-wrap: wrap;
-  margin-top: 4px;
 }
 
 /* The card content box is 244px wide (border-box). 8 * 22px cells plus seven
