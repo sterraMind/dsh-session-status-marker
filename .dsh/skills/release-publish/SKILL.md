@@ -5,13 +5,13 @@ description: 把 dsh-session-status-marker 的新版本从代码改动发布到 
 
 # 发布新版本到 npm
 
-> 文档版本 v1.1（2026-12-11，基于 1.3.1-rc.6、rc.7 与 rc.8 三次 CI 可信发布实测，补上 PowerShell 下标签引用的坑）。本 skill 只管发布链路；发布前的真实页面验收见 `release-acceptance` skill，先过验收再走这里。
+> 文档版本 v1.2（2026-12-13，补入第 0 节真实页面验收的远程实例与无头浏览器做法，来源是 1.4.0-rc.1 悬停卡排版对齐那轮实测）。本 skill 覆盖验收与发布两段：改过 `src/client/` 的先走第 0 节，再走第 1 到 6 节。
 
 ## 何时读
 准备把插件的新版本（`-rc.N` 或正式版）发到 npm 时读取。改完代码、跑过质量门之后读，不要拿它代替验收。
 
 ## 前置条件
-- 真实页面验收已通过，改动涉及 `src/client/` 时尤其如此，判据见 `release-acceptance`。
+- 真实页面验收已通过，改动涉及 `src/client/` 时尤其如此，做法见第 0 节。
 - 本地质量门全绿：`pnpm run typecheck`、`pnpm run build`、`pnpm run test` 三条 EXIT=0。测试基线以当前命令输出为准，不写死数字。
 - gh 已登录有仓库 admin/maintain/push 权限的账号，token scopes 含 `workflow`。推 `.github/workflows/` 下的文件没有 workflow scope 会被远端拒收。
 - npm Trusted Publishing 已配好：npmjs.com 包设置里 Organization/user、Repository、Workflow filename（`release.yml`）准确，Environment 留空，Allowed actions 勾 `npm publish`。配置创建后不能编辑，只能删除重建。
@@ -19,6 +19,16 @@ description: 把 dsh-session-status-marker 的新版本从代码改动发布到 
 
 ## 步骤
 
+### 0. 真实页面验收（改过 `src/client/` 时）
+- 打包：`pnpm pack --out dist/%s-%v.tgz`，scp 到 dev4090。**每次换一个 tgz 文件名**，同名同版本时 pnpm 认为没变不会重装。
+- 隔离 home：把验收 home 复制成新目录时要排除 `node_modules` 与 `.pnpm`，直接整目录复制会让 `dsh plugin add` 报 `ERR_PNPM_UNEXPECTED_VIRTUAL_STORE`，安装静默不生效。
+- 装插件：`dsh.cmd plugin --profile web add <tgz>`，`DSH_HOME` 指向验收 home。桌面宿主 `DeepSeek Harness.exe` 忽略 `--profile`，只起 desktop profile（页面里没有插件），起 web profile 必须走 `resources\runtime\cli\bin\dsh.cmd`。
+- 起服务：`dsh.cmd --profile web --no-open --port 3096`，标准输出重定向到日志，从日志读 `?token=` 链接。用 `start` 启动会丢参数，用 ssh 前台跑批处理并留后台作业保活。
+- 无头浏览器：Edge 必须带 `--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2 --remote-debugging-port=9337`，再用 `ssh -L 9337` 隧道从本地连 CDP。只写 `primaryHoverType=2` 时 `(pointer: coarse)` 仍为真，宿主按触屏模式隐藏行内槽并且不挂载悬停卡，看起来像插件没渲染。
+- 首次打开会弹「开始使用／添加 API Key」全屏遮罩，先点 `aria-label="关闭"` 的按钮，否则鼠标悬停打不到会话行。
+- 悬停：CDP `Input.dispatchMouseEvent` 发两次 `mouseMoved`（先进行、再进槽），等 1.5 秒再读 DOM。`element.click()` 对行内触发按钮无效，要用真实 `mousePressed` 加 `mouseReleased`；触屏与键盘入口走会话行的操作菜单。
+- 主题：`Emulation.setEmulatedMedia` 改 `prefers-color-scheme`，再读 `getComputedStyle` 取字号、行高与颜色。
+- 判据：行尾按钮 24×24、状态格 22×22 且八格单行、卡面浅色 `rgb(255,255,255)` 深色 `rgb(44,44,46)`、换端口起新进程后标记仍在。截图与断言结论写进 `docs/acceptance-and-regression.md`。
 ### 1. 定版本
 - 预发布递增 `-rc.N`：仅修文案或样式且公共契约未变，递增修订号后的 rc 标识，例如 `1.3.1-rc.7 → 1.3.1-rc.8`。契约是否变化的判定见 `docs/release-process.md` §2。
 - 只改 `package.json` 的 `version`。确认 `repository` 字段是准确的 GitHub 地址，例如 `git+https://github.com/sterraMind/dsh-session-status-marker.git`。这个字段空着会让 provenance 校验报 E422。
@@ -68,6 +78,9 @@ description: 把 dsh-session-status-marker 的新版本从代码改动发布到 
 | `Already up to date` 装上旧内容 | plugin remove 再 add，详见 release-acceptance |
 | 本地 npm 登录态失效 | 可信发布不依赖长期登录；本地 npm whoami 报错不影响 CI 发布 |
 | PowerShell 里 `git show ... vX.Y.Z^{commit}` 报 `ambiguous argument YwBv...` | 大括号被 PowerShell 解析成 base64，用单引号包住引用如 `git show -s --format=%H 'vX.Y.Z^{commit}'` |
+| 远程实例里插件像是没装上、行内槽 0×0 | 无头 Edge 没带 pointer 媒体参数，宿主进了触屏模式；补 `primaryPointerType=4` 等四项 |
+| `dsh plugin add` 报 `ERR_PNPM_UNEXPECTED_VIRTUAL_STORE` | 复制验收 home 时带了 `node_modules`，重做并排除 `node_modules` 与 `.pnpm` |
+| 换 tgz 重装后页面还是旧样式 | 同名 tgz 被 pnpm 判定为无变化，换文件名再装 |
 
 ## 版本管理
 - 本 skill 放 `<projectRoot>/.dsh/skills/release-publish/SKILL.md`，随插件仓库走 Git。
@@ -78,7 +91,6 @@ description: 把 dsh-session-status-marker 的新版本从代码改动发布到 
 ## 参考
 - `docs/release-process.md`（版本规则、分发标签、发布流程、当前版本状态）
 - `docs/acceptance-and-regression.md`（真实页面验收证据）
-- `.dsh/skills/release-acceptance/SKILL.md`（发布前实机验收）
 - `.research/dsh-repo/docs/subsystems/skills.md`（DSH skill 规范权威）
 - https://docs.npmjs.com/trusted-publishers/ （npm 可信发布官方文档，外部资料只用于背景，官方行为以仓库镜像为准）
 
