@@ -28,3 +28,4 @@ Thumbs.db
 
 # Packed artifacts written by pnpm pack --out dist/
 dist/
+.tmp-run/
