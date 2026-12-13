@@ -4,6 +4,18 @@
 
 - `release-publish` skill 补上一条坑：PowerShell 把 `vX.Y.Z^{commit}` 里的大括号解析成 base64，核对标签提交时要用单引号包住引用。
 
+## [1.4.0-rc.1] - 2026-12-13
+
+预版本。本版发布后 npm `rc` 标签指向这里，`latest` 保持 1.3.1。内容基于分支 `rc7-style2`：保留用户认可的 rc.3 外观，并把悬停卡排版对齐宿主卡片。同名旧坏样式预版本已于 2026-12-11 删除，且从未上过 npm，本版本号在 npm 是首次发布。
+
+### 改进
+
+**悬停卡排版对齐宿主卡片**：`src/client/hover.module.css` 去掉标题行强加的 13px 字号，改继承宿主卡片的 14px/20px；状态行改用宿主第三级颜色 `--dsw-alias-label-tertiary`；`.root` 纵向间距从 4px 改为 8px、行高从 1.4 改为 20px；八格排不再自带上边距；行内按钮字号统一为 12px。标记来源行按用户选择保持 12px。
+
+### 验证
+
+`pnpm run typecheck`、`pnpm run build` 退出码 0，`pnpm run test` 211 项测试 / 47 套件全绿。打包产物 `dist/dsh-session-status-marker-1.4.0-rc.1.tgz` 为 160,850 字节，SHA256 `C921265ED8510252665762F6A837203505ACD59A692922CE170BCF8B5BA1B378`；解包 tgz 核对版本号、`repository` 与 `lib/client.js` 的新排版特征串。dev4090 真实页面验收（八格单行、浅深卡面、排版计算样式、跨进程持久化）见 `docs/acceptance-and-regression.md` §3.36。dev4090 真实页面验收（八格单行、浅深卡面、排版计算样式、跨进程持久化）见 `docs/acceptance-and-regression.md` §3.36。
+
 ## [1.3.1] - 2026-12-11
 
 正式版。内容与 1.3.1-rc.8 相同，npm `latest` 从 1.3.0 更新到这里。本版把六个客户端文件恢复成用户认可的 1.3.1-rc.3 外观，未标记会话不再显示那行灰字，浅色主题下悬停卡重新跟随页面背景。发布由 `release.yml` 的 OIDC 可信发布完成。

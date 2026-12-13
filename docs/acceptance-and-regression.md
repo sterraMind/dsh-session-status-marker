@@ -633,3 +633,17 @@ rc.2 在 dev4090 真实页面上暴露两个缺陷：看板所有条目标题显
 未标记会话的灰字在代码里去掉了：`HoverCard.tsx` 在 `mark === null` 时不画说明文字，`StatusPicker.tsx` 的摘要同时留空；读屏用的隐藏文字保留。这一处没有单独留截图。
 
 门禁：本地 `pnpm run typecheck`、`pnpm run build` 退出码 0，`pnpm run test` 实跑 210 项测试 / 47 个套件全部通过。深色主题、触屏路径与跨进程持久化在 1.3.1-rc.6 的 §3.34 已验收，本轮改动只涉及客户端外观文件，没有触碰对应模块。
+
+### 3.36 1.4.0-rc.1 悬停卡排版对齐宿主卡片（dev4090，2026-12-13）
+
+本轮改动是 `src/client/hover.module.css` 的排版对齐（标题行改继承宿主 14px/20px、状态行改第三级颜色、纵向间距 8px、行高 20px、按钮字号 12px、标记来源行按用户选择保持 12px）。被测包是分支 `rc7-style2` 的本地构建 `dist/dsh-session-status-marker-1.4.0-rc.1.tgz`，160,850 字节，SHA256 `C921265ED8510252665762F6A837203505ACD59A692922CE170BCF8B5BA1B378`，以 npm tarball 形式装进 dev4090 的独立 home `rc6-accept\\dsh-home-card2` 的 web profile；DSH 0.2.3-alpha.2 在 3097 端口起 web，无头 Edge 带指针媒体参数（primaryPointerType=4、availablePointerTypes=4、primaryHoverType=2、availableHoverTypes=2）挂载悬停卡。
+
+| 判据 | 做法 | 实测结果 | 截图 |
+|---|---|---|---|
+| 八格单行 | 悬停会话行打开悬停卡 | 8 格，单行，每格 22×22，格间无上边距 | `dist/screens/rc1-hover-light.png` |
+| 浅色卡面 | 浅色主题读卡面背景色 | rgb(255,255,255)，跟随页面背景 | `dist/screens/rc1-hover-light.png` |
+| 深色卡面 | Emulation 模拟 prefers-color-scheme: dark 后读卡面 | rgb(44,44,46)，跟随页面背景 | `dist/screens/rc1-hover-dark.png` |
+| 排版对齐宿主卡片 | 读悬停卡根元素计算样式 | 字号 12px、行高 20px、纵向间距 8px；标记来源行 12px/加粗/主色；编辑按钮 12px | 同上两张截图 |
+| 跨进程持久化 | 点「待办」写手动标记，终止 3097 进程再重启，重新悬停 | 新进程里「手动标记：待办」仍显示，标记落在 storageDomain | 无 |
+
+门禁：本地 `pnpm run typecheck`、`pnpm run build` 退出码 0，`pnpm run test` 实跑 211 项测试 / 47 个套件全部通过。解包 tgz 核对版本号、`repository` 字段与 `lib/client.js` 的新排版特征串（行高 20px、间距 8px、字号 12px）均在包内。
