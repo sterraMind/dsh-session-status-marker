@@ -14,7 +14,7 @@
 
 ### 验证
 
-`pnpm run typecheck`、`pnpm run build` 退出码 0，`pnpm run test` 211 项测试 / 47 套件全绿。打包产物 `dist/dsh-session-status-marker-1.4.0-rc.1.tgz` 为 160,850 字节，SHA256 `C921265ED8510252665762F6A837203505ACD59A692922CE170BCF8B5BA1B378`；解包 tgz 核对版本号、`repository` 与 `lib/client.js` 的新排版特征串。dev4090 真实页面验收（八格单行、浅深卡面、排版计算样式、跨进程持久化）见 `docs/acceptance-and-regression.md` §3.36。dev4090 真实页面验收（八格单行、浅深卡面、排版计算样式、跨进程持久化）见 `docs/acceptance-and-regression.md` §3.36。
+`pnpm run typecheck`、`pnpm run build` 退出码 0，`pnpm run test` 211 项测试 / 47 套件全绿。打包产物 `dist/dsh-session-status-marker-1.4.0-rc.1.tgz` 为 160,850 字节，SHA256 `C921265ED8510252665762F6A837203505ACD59A692922CE170BCF8B5BA1B378`；解包 tgz 核对版本号、`repository` 与 `lib/client.js` 的新排版特征串。dev4090 真实页面验收（八格单行、浅深卡面、排版计算样式、跨进程持久化）见 `docs/acceptance-and-regression.md` §3.36。
 
 ## [1.3.1] - 2026-12-11
 
