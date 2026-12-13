@@ -55,3 +55,22 @@
 5. `cordis_inspect_query` 运行时自检未执行（属 Creator mode 能力）；替代证据是真实页面对三条 route 的直接调用与 GUI 交互，见 `docs/acceptance-and-regression.md` §3.4。
 6. TUI 端无 slot 体系，标记只能由 AI 工具写入并以文本呈现，需另做 UI 接入；桌面端与 Web 端共用同一套 slot UI。
 7. 真实页面上才暴露的三个缺陷（route 未注册、图标键不匹配、未标记会话无选择入口与图标 0×0）说明：只跑 typecheck 与 DOM 字符串断言不足以验收前端，必须读几何或截图。对应回归断言已加进 `tests/i18n.test.mjs` 与 `tests/theme.test.mjs`。
+
+## 5. 1.4.0 周期：官方会话卡片复用调研与悬停卡排版对齐
+
+### 5.1 官方卡片可否直接复用（调研结论）
+
+DSH 0.2.3-alpha.3 的侧边栏会话卡片（外壳加内容）全部由宿主渲染：`packages/client/ui-workspace` 的 `Rows.tsx` 里 `SessionHoverContent` 负责悬停卡内容，该组件没有导出，插件拿不到整卡，也没有替换整卡的官方接口。插件能拿到的是四个固定座位：`sidebar.session.row.trailing`（行尾徽标，0.2.2-rc.1 起）、`sidebar.session.row.hover`（悬停卡内容区，0.2.0-rc.2 起）、`sidebar.workspaces.session.row.action`（桌面行尾按钮）、`sidebar.workspaces.session.menu.item`（触屏与键盘入口）。所以 1.4.0 继续在座位里画一段，不追求整卡替换。
+
+### 5.2 悬停卡排版对齐宿主卡片（用户选定 align=type）
+
+用户反馈装好插件后悬停卡与官方卡片样式有差别，选项卡里选了「只对齐排版与颜色层级，卡面继续跟随主题，八格保留现状」。落到 `src/client/hover.module.css` 的改动：标题行去掉强加的 13px 字号改继承宿主 14px/20px；状态行改宿主第三级颜色；`.root` 纵向间距 4px 改 8px、行高 1.4 改 20px；八格排去掉上边距；行内按钮字号统一 12px；标记来源行按用户选择保持 12px。回归断言写进 `tests/theme.test.mjs`。
+
+### 5.3 发布结果
+
+1.4.0-rc.1 于 2026-12-13 走 CI 可信发布上 npm（rc 标签），latest 保持 1.3.1；dev4090 真实页面验收五项判据全过，见 `docs/acceptance-and-regression.md` §3.36。
+
+### 5.4 移动端本会话大空行（未决）
+
+用户报告 dsh-pocket 手机连接时本会话输入框上方被顶出一大段空白，其他会话没有。本机无头浏览器手机模拟无法复现（滚动高度与视口一致），已请用户强制刷新或清站点缓存后再反馈。
+
