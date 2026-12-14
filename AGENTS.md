@@ -69,6 +69,17 @@ docs/              调研、架构、计划、验收、发布与项目记忆
 | `CONTRIBUTING.md` | 要提交代码、写变更记录或查措辞禁用词（§7.1）与网络检索细则（§7.2）时 |
 | `docs/distribution-plan.md` | 要往目录站或社区投放时 |
 
+## 开发流程（OpenSpec）
+
+本项目自 2026-12-14 起用 OpenSpec（spec-driven development）管理功能变更：
+
+- 规格写在 `openspec/specs/`，在途变更写在 `openspec/changes/<name>/`（proposal.md、specs/ delta、design.md、tasks.md），完成后用 `openspec archive <name>` 归档并把 delta 并回主规格。
+- 功能开发先走 `/openspec-propose`（或 `/openspec-explore`）形成变更提案并评审，再 `/openspec-apply-change` 实现，最后 `/openspec-verify-change` 与 `/openspec-archive-change`。
+- OpenSpec 技能装在 `.agents/skills/`（项目作用域，随仓库提交），DSH 会话自动发现；OpenSpec CLI 2.4.1 已装入 pnpm 全局 store（`pnpm add -g @fission-ai/openspec@latest`）。
+- `openspec/config.yaml` 的 context 与 rules 是本项目的 OpenSpec 约束（语言 zh、DSH 事实源 `.research/dsh-repo/`、质量门与发布政策）；修改时用 openspec 技能。
+- 本文件「硬规则」优先级高于 OpenSpec 流程；OpenSpec 只管「先约定后编码」的变更节奏。缺陷修复与文档改动如果太小，可以不走完整提案，但仍要遵守本文件的提交与验收规则。
+- 主规格由归档后的变更逐步积累，`openspec/specs/` 当前为空，随首个归档变更建立。
+
 ## 安全与审批边界
 
 - **always do**：改完文档、推送前先 `git grep` 核对没有凭据与占位符；每次升级 DSH 后用 `--dump-config` 核对 `application: applied`；改过 `src/client/` 就走一遍真实页面验收。

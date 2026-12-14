@@ -1,0 +1,45 @@
+schema: spec-driven
+
+context: |
+  Language: zh
+  All artifacts must be written in zh.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+  本项目是 DeepSeek Harness 的独立插件包（dsh-session-status-marker），所有规格与变更都以仓库 docs/ 与 .research/dsh-repo/ 为事实源。
+  DSH 官方 API/行为/契约一律以 .research/dsh-repo/ 的文件:行号为准；外部网页只用于竞品/市场/社区实践。
+  发布正式版前必须等用户实际前端验收通过；此前只能发 -rc.N 预版本。
+  质量门：pnpm run typecheck、build、test 全部 exit 0 才能打包发布。
+rules:
+  proposal:
+    - 提案必须写明影响范围（Host/Client/文档）与是否涉及 src/client/（涉及则需真实页面验收）。
+  tasks:
+    - 任务清单必须包含质量门（typecheck/build/test）；涉及发版的还必须包含打包与 npm/GitHub 核对步骤。
+operations:
+  apply:
+    guidance:
+      - 实现完成后必须跑 pnpm run typecheck/build/test 并报告结果；改过 src/client/ 还必须完成真实页面验收。
+  archive:
+    guidance:
+      - 归档前确认变更已实现并验证；归档后把 delta 并回主规格、更新 CHANGELOG.md 与 VERSION_STATUS.md。
+skillsScope: project
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
