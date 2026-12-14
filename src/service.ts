@@ -49,8 +49,9 @@ import {
   TITLE_CACHE_MAX_ENTRIES,
   overviewRevision,
 } from './types.js'
-import { DEFAULT_UNMARKED_LIMIT } from './contracts.js'
-import type { ClientEffectiveConfig, UnmarkedEntry, UnmarkedSessions } from './contracts.js'
+import { DEFAULT_UNMARKED_LIMIT, MARKER_CONFIG_PATH } from './contracts.js'
+import { configEditorOf, configFieldSpec, configSnapshot, checkConfigValue, explicitConfigKeys, profileEntryOf } from './config-editor.js'
+import type { ClientEffectiveConfig, ConfigErrorCode, UnmarkedEntry, UnmarkedSessions } from './contracts.js'
 import {
   inferStatus,
   inferFallback,
@@ -526,6 +527,12 @@ export class SessionStatusService extends Service {
       requestBody: 'buffered' as const,
       fetch: (request: Request) => this.#handleOverview(request),
     }
+    const configRoute = {
+      path: MARKER_CONFIG_PATH,
+      methods: ['GET', 'POST'] as const,
+      requestBody: 'buffered' as const,
+      fetch: (request: Request) => this.#handleConfig(request),
+    }
     // The HTTP bridge is injected lazily instead of declared as a dependency:
     // see the note on `inject` above — headless and TUI compositions mount no
     // bridge. `ctx.get('connection')` is not a substitute: a sibling row may
@@ -538,7 +545,8 @@ export class SessionStatusService extends Service {
         const disposeList = connectionCtx.connection.fetch.register(listRoute)
         const disposeMutate = connectionCtx.connection.fetch.register(mutateRoute)
         const disposeOverview = connectionCtx.connection.fetch.register(overviewRoute)
-        return () => { void disposeState(); void disposeList(); void disposeMutate(); void disposeOverview() }
+        const disposeConfig = connectionCtx.connection.fetch.register(configRoute)
+        return () => { void disposeState(); void disposeList(); void disposeMutate(); void disposeOverview(); void disposeConfig() }
       }, 'session-status-marker.fetchRoutes')
     })
 
@@ -897,6 +905,72 @@ export class SessionStatusService extends Service {
       return Response.json({ ok: false, code: 'invalid-body', message: 'sessionId query param required' }, { status: 400 })
     }
     return Response.json({ sessionId, mark: await this.effectiveMark(sessionId) })
+  }
+
+  /** Report a configuration read/write failure with a stable machine code. */
+  #configError(code: ConfigErrorCode, message: string, status: number): Response {
+    return Response.json({ ok: false, code, message }, { status })
+  }
+
+  /**
+   * Dispatch both configuration methods on the one exact route.
+   */
+  async #handleConfig(request: Request): Promise<Response> {
+    return request.method === 'POST'
+      ? this.#handleConfigWrite(request)
+      : this.#handleConfigRead()
+  }
+
+  /**
+   * Read the nine editable fields with their live values, defaults, bounds and locale keys.
+   * A Host without the optional profile editor cannot answer the form, so it reports 503 instead of stale defaults.
+   */
+  #handleConfigRead(): Response {
+    if (configEditorOf(this.ctx) === undefined) {
+      return this.#configError('editor-unavailable', 'Configuration editor is unavailable in this profile', 503)
+    }
+    return Response.json(configSnapshot(this.config, explicitConfigKeys(this.ctx)))
+  }
+
+  /**
+   * Write one whitelisted field through the official profile editor. Local
+   * type and range checks run first; the editor then validates and persists a
+   * replacement built from its current config, preserving every other key.
+   */
+  async #handleConfigWrite(request: Request): Promise<Response> {
+    let body: unknown
+    try {
+      body = await request.json()
+    } catch {
+      return this.#configError('invalid-json', 'malformed request body', 400)
+    }
+    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+      return this.#configError('invalid-body', 'request body must be an object', 400)
+    }
+    const key: unknown = Reflect.get(body, 'key')
+    if (typeof key !== 'string') {
+      return this.#configError('invalid-body', 'key must be a string', 400)
+    }
+    const spec = configFieldSpec(key)
+    if (spec === undefined) {
+      return this.#configError('invalid-key', `unknown config key: ${key}`, 400)
+    }
+    const check = checkConfigValue(spec, Reflect.get(body, 'value'))
+    if (!check.ok) {
+      return this.#configError('invalid-value', check.message, 400)
+    }
+    const editor = configEditorOf(this.ctx)
+    const entry = profileEntryOf(this.ctx)
+    if (editor === undefined || entry === undefined) {
+      return this.#configError('editor-unavailable', 'Configuration editor is unavailable in this profile', 503)
+    }
+    try {
+      await editor.edit(entry, (current) => ({ ...current, [key]: check.value }))
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return this.#configError('editor-rejected', message, 400)
+    }
+    return Response.json({ ok: true, key: spec.key, value: check.value })
   }
 
   /**

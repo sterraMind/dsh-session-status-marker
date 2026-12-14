@@ -33,7 +33,9 @@ describe('hover hints', () => {
 
   it('does not import the host Tooltip primitive', () => {
     for (const { name, source } of CLIENT_TSX) {
-      expect({ name, tooltipImport: source.includes('dsh-client-ui-primitives') })
+      // The settings form legitimately imports Button/Input/Switch from the
+      // primitive package; only the Tooltip primitive stays out.
+      expect({ name, tooltipImport: /import\s*{[^}]*\bTooltip\b[^}]*}\s*from\s*['"]@deepseek-ai\/dsh-client-ui-primitives['"]/.test(source) })
         .toEqual({ name, tooltipImport: false })
       expect({ name, usesTooltip: /<Tooltip\b/.test(source) }).toEqual({ name, usesTooltip: false })
     }
@@ -54,7 +56,8 @@ describe('hover hints', () => {
   })
 
   it('keeps the bundle free of the host tooltip primitive', () => {
-    expect(BUNDLE).not.toContain('require("@deepseek-ai/dsh-client-ui-primitives")')
+    // Button/Input/Switch are allowed; the Tooltip primitive is not.
+    expect(BUNDLE).not.toMatch(/dsh_client_ui_primitives_1\.Tooltip\b/)
     expect(BUNDLE).not.toMatch(/tooltip-in|_bubble_/)
   })
 })

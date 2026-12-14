@@ -582,3 +582,96 @@ export const MARKER_STATE_ROUTE = MARKER_STATE_PATH.slice(1)
 export const MARKER_LIST_ROUTE = MARKER_LIST_PATH.slice(1)
 export const MARKER_MUTATE_ROUTE = MARKER_MUTATE_PATH.slice(1)
 export const MARKER_OVERVIEW_ROUTE = MARKER_OVERVIEW_PATH.slice(1)
+
+/**
+ * Exact route for the editable configuration form. Reads the nine schema fields
+ * with their live values, defaults, bounds and locale keys; writes one field at
+ * a time through the Host's official profile editor.
+ */
+export const MARKER_CONFIG_PATH = '/api/session-status-marker.config'
+
+/** Exact-route document-relative path (Browser `fetch`) for the configuration form. */
+export const MARKER_CONFIG_ROUTE = MARKER_CONFIG_PATH.slice(1)
+
+/**
+ * Editable configuration keys in the order the settings form displays them.
+ * The same list is the write whitelist: a key outside it is never persisted.
+ */
+export const CONFIG_FIELD_KEYS = [
+  'rowActionOrder',
+  'menuItemOrder',
+  'autoInfer',
+  'autoFallback',
+  'turnEndAwaitingAnswer',
+  'maxNoteLength',
+  'autoExpireMs',
+  'refreshIntervalMs',
+  'observationTtlMs',
+] as const
+
+/** Union of the nine editable configuration keys. */
+export type ConfigFieldKey = (typeof CONFIG_FIELD_KEYS)[number]
+
+/** Value type the settings form edits for one field. */
+export type ConfigFieldType = 'boolean' | 'number'
+
+/** Locale key carrying the human-readable meaning of one field. */
+export type ConfigDescriptionKey = `config.desc.${ConfigFieldKey}`
+
+/** One editable field's live value, metadata and validation floor. */
+export interface ConfigFieldDescriptor {
+  /** Schema key, also the `key` value accepted by the POST route. */
+  readonly key: ConfigFieldKey
+  /** Editor control type; numeric fields render a numeric input, flags a switch. */
+  readonly type: ConfigFieldType
+  /** Whether the schema requires the field, in which case it has no default. */
+  readonly required: boolean
+  /** Schema default, or `null` for a required field with no default. */
+  readonly default: boolean | number | null
+  /** Inclusive lower bound for numeric fields, or `null` for boolean fields. */
+  readonly min: number | null
+  /** Value the running Host actually uses, after schema defaults are applied. */
+  readonly current: boolean | number
+  /** Whether the profile sets this key explicitly instead of taking a default. */
+  readonly explicit: boolean
+  /** Typed locale key for the field's meaning and, where relevant, its units. */
+  readonly descriptionKey: ConfigDescriptionKey
+}
+
+/** Response returned by `GET /api/session-status-marker.config`. */
+export interface ConfigSnapshotResponse {
+  /** All nine fields, in {@link CONFIG_FIELD_KEYS} order. */
+  readonly fields: readonly ConfigFieldDescriptor[]
+}
+
+/** Request body accepted by `POST /api/session-status-marker.config`. */
+export interface ConfigWriteBody {
+  /** One key from {@link CONFIG_FIELD_KEYS}. */
+  readonly key: ConfigFieldKey
+  /** Value of the type declared by that field's descriptor. */
+  readonly value: boolean | number
+}
+
+/** Success response for a configuration write. */
+export interface ConfigWriteOk {
+  readonly ok: true
+  readonly key: ConfigFieldKey
+  readonly value: boolean | number
+}
+
+/** Stable failure codes shared by the configuration read and write routes. */
+export type ConfigErrorCode =
+  | 'invalid-json'
+  | 'invalid-body'
+  | 'invalid-key'
+  | 'invalid-value'
+  | 'editor-unavailable'
+  | 'editor-rejected'
+
+/** Failure response for a configuration read or write. */
+export interface ConfigErrorResponse {
+  readonly ok: false
+  readonly code: ConfigErrorCode
+  /** Human-readable reason from this Host or from the profile editor. */
+  readonly message: string
+}
