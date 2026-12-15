@@ -42,20 +42,22 @@
 
 ```
 src/
-  contracts.ts          # 零依赖共享契约：状态枚举、MarkRecord、STATUS_META、4 组 /api 路径
+  contracts.ts          # 零依赖共享契约：状态枚举、MarkRecord、STATUS_META、5 组 /api 路径（含配置读写）
   types.ts              # zod schema（MarkRecordSchema / SetMarkBodySchema / ClearMarkBodySchema）
                         #   + 编译期双向 extends 校验 zod 推导 === contracts.ts 契约
   domain.ts             # defineDomain({name:'session_status_marker', version:1, ...})
   inference.ts          # inferStatus / shouldApplyInference / isAutoMarkExpired
                         #   / resolveAutoFromObservation（纯函数）
-  service.ts            # SessionStatusService：Service.init + 4 routes + 2 tools + 观察器
+  config-editor.ts      # 配置字段白名单、快照组装与取值校验；反射 configEditor 服务
+  service.ts            # SessionStatusService：Service.init + 5 routes + 2 tools + 观察器
   index.ts              # 纯导出入口（default = SessionStatusService，供 loader 作为 class plugin 加载）
   client/
-    index.ts            # Browser apply：locale.register + slots.inject × 2
+    index.ts            # Browser apply：locale.register + slots.inject × 5（含 settings.section）
     Badge.tsx           # trailing 位徽标
     HoverCard.tsx       # hover 位详情卡 + 手动 set/clear
+    StatusOverview.tsx  # 设置面板：会话状态总览与九项可编辑配置
     locales.ts          # NS='sessionStatus.marker'，zh/en key-identical
-    badge.module.css / hover.module.css / css.d.ts
+    badge.module.css / hover.module.css / overview.module.css / css.d.ts
 scripts/
   build-client.mjs      # CJS closure-factory bundle，不 spawn 子进程
 tests/
@@ -101,6 +103,11 @@ Typert 需要主仓库 `scripts/generate-typert.ts` 产出 `lib/typert.host.js` 
 Windows 沙箱禁止 named-pipe spawn，esbuild service 与 Vitest/Vite 配置加载都报 `spawn EPERM`。`scripts/build-client.mjs` 用 `ts.transpileModule` 生成 CJS，外层包 `window.__ModuleLoader__.load({id, factory})`（契约见 `.research/dsh-repo/packages/client/tsdown.client.ts:932-938`），CSS Modules 由自写插件注入 `<style>`。裸 specifier 只能取 `.research/dsh-repo/packages/client/web/src/platform.ts:8-15` 的 `PLATFORM_MODULES` 白名单。测试同理改用 `node --test --test-isolation=none`。
 
 ## 4. Phase 规划与当前状态
+
+### 3.8 配置读写走同一条 exact route
+
+`MARKER_CONFIG_PATH = '/api/session-status-marker.config'` 同时接受 GET 与 POST。GET 返回九项字段的当前值、默认值和说明键；没有 `configEditor` 服务时返回 503 `editor-unavailable`，Client 显示只读面板。POST 先校验 JSON、请求体、字段名和取值类型和下界，再调用 `configEditor.edit` 写入当前 profile；写后 Client 重读快照，404 与 503 重试五次，仍读不到就提示需要重启。字段白名单固定在 `src/config-editor.ts`，未知字段返回 400 `invalid-key`。
+
 
 | Phase | 内容 | 状态 |
 |---|---|---|

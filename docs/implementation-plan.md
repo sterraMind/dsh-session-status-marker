@@ -74,3 +74,10 @@ DSH 0.2.3-alpha.3 的侧边栏会话卡片（外壳加内容）全部由宿主�
 
 用户报告 dsh-pocket 手机连接时本会话输入框上方被顶出一大段空白，其他会话没有。本机无头浏览器手机模拟无法复现（滚动高度与视口一致），已请用户强制刷新或清站点缓存后再反馈。
 
+## 6. OpenSpec 变更：恢复可编辑配置页
+
+按 OpenSpec 变更 `restore-config-editor` 执行，先写 proposal、delta spec、design 和 tasks，再按任务实现。变更目标是恢复 `main` 分支上被样式回退丢失的九项配置表单与 Host 读写路由，同时保留用户认可的 rc.3 外观外壳。
+
+实现范围：Host 侧新增 `src/config-editor.ts` 并在 `src/contracts.ts`、`src/service.ts` 增加配置契约与 exact route；Client 侧把 `StatusOverview.tsx` 的只读列表换成可编辑表单，八语言补齐 `config.*` 文案；测试侧恢复配置字段、Host 路由和表单契约三组断言。没有引入宿主分段控件、骨架行和画布缓存，因为这些改动属于用户否掉的界面版本。
+
+验证结果：本地 `pnpm run typecheck`、`pnpm run build` 退出码 0，`pnpm run test` 269 项测试 / 57 套件全绿。打包产物 `dist/dsh-session-status-marker-1.4.0-rc.2.tgz` 为 198,089 字节，SHA256 `10B9038D6179A98C8F6479B9A5349E85022939F16891CEFE6AF8023567AEA92A`。dev4090 真实页面验收记录见 `docs/acceptance-and-regression.md` §3.37。该版本尚未发布到 npm。

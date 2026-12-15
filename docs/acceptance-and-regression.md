@@ -647,3 +647,17 @@ rc.2 在 dev4090 真实页面上暴露两个缺陷：看板所有条目标题显
 | 跨进程持久化 | 点「待办」写手动标记，终止 3097 进程再重启，重新悬停 | 新进程里「手动标记：待办」仍显示，标记落在 storageDomain | 无 |
 
 门禁：本地 `pnpm run typecheck`、`pnpm run build` 退出码 0，`pnpm run test` 实跑 211 项测试 / 47 个套件全部通过。解包 tgz 核对版本号、`repository` 字段与 `lib/client.js` 的新排版特征串（行高 20px、间距 8px、字号 12px）均在包内。
+
+### 3.37 1.4.0-rc.2 可编辑配置页（dev4090，2026-12-15）
+
+验收对象是本地打包的 `dist/dsh-session-status-marker-1.4.0-rc.2.tgz`，用 npm 包路径装入 dev4090 的隔离 profile `cfgweb2`。通过快捷键 Ctrl+Alt+逗号打开设置面板，再选「会话状态 → 插件配置」。
+
+| 判据 | 操作 | 结果 | 截图 |
+|---|---|---|---|
+| 九项字段完整显示 | 打开插件配置页并读取页面文本 | rowActionOrder、menuItemOrder、autoInfer、autoFallback、turnEndAwaitingAnswer、maxNoteLength、autoExpireMs、refreshIntervalMs、observationTtlMs 均显示，带默认值和说明 | `.tmp-run/accept-rc2/config-light.png` |
+| 数值字段保存并回读 | 把 maxNoteLength 从 200 改成 220，点保存 | 行内显示「已保存，设置已生效」；GET `/api/session-status-marker.config` 返回 current=220、explicit=true；`profiles/cfgweb2/cordis.patch.yml` 写入 `maxNoteLength: 220` | 同上 |
+| 布尔开关即时生效 | 把 turnEndAwaitingAnswer 从关切到开 | 开关 aria-checked=true，GET 返回 current=true | `.tmp-run/accept-rc2/config-dark.png` |
+| 页面重载后保持 | 重新打开 http://127.0.0.1:3102/ 后再读配置 | maxNoteLength=220、turnEndAwaitingAnswer=true 仍从磁盘配置返回 | 同上 |
+| 深色主题可读 | 在通用设置里选深色，再回到插件配置页 | 表单、开关、说明文字均按深色主题显示，页面背景 rgb(21,21,23) | `.tmp-run/accept-rc2/config-dark.png` |
+
+浅色截图在 1020×696 视口可见前五项完整字段，深色截图同一位置可见相同内容并确认开关状态。数字输入框几何为 140×24，保存按钮在同一行。门禁：本地 `pnpm run typecheck`、`pnpm run build` 退出码 0，`pnpm run test` 269 项测试 / 57 套件全绿。该版本尚未发布到 npm。

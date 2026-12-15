@@ -1,7 +1,12 @@
 ## [Unreleased]
 
+### 改进
+
+**恢复可编辑配置页**：设置面板的「会话状态 → 插件配置」重新提供九项字段表单。数值字段可输入后点保存，布尔字段通过开关立即提交；Host 侧用同一条 exact route 提供 GET 和 POST 两种操作，写入时校验字段名、类型和下界，写入后重新读取配置确认生效。没有 `configEditor` 服务的 profile 只显示只读列表。界面外壳继续沿用用户认可的 rc.3 外观。
+
 ### 文档
 
+- 新增 OpenSpec 变更 `restore-config-editor` 的提案、规格、设计和任务，并把配置路由与 dev4090 验收结果写进 `docs/architecture.md`、`docs/implementation-plan.md` 和 `docs/acceptance-and-regression.md`。
 - `release-publish` skill 补上一条坑：PowerShell 把 `vX.Y.Z^{commit}` 里的大括号解析成 base64，核对标签提交时要用单引号包住引用。
 
 ## [1.4.0-rc.1] - 2026-12-13
