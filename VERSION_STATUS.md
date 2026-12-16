@@ -2,11 +2,11 @@
 
 产品版本号以 `package.json` 的 `version` 字段为准。本页记录分发渠道状态，不替代 `CHANGELOG.md` 的变更历史或 `docs/release-process.md` 的发布流程。
 
-最后核对：2026-12-15（Asia/Shanghai，可编辑配置页完成 dev4090 实机验收）
+最后核对：2026-12-16（Asia/Shanghai，1.4.0-rc.2 被撤销后换号重发为 1.4.0-rc.3）
 
 | 项目 | 当前状态 | 说明 |
 |---|---|---|
-| 主仓库待发版本 | `1.4.0-rc.2`（未发布） | 分支 `rc7-style2` 提交 `10df9da` 恢复九项可编辑配置页；本地打包并装入 dev4090 隔离 profile 完成验收，尚未打标签、创建 GitHub Release 或发布到 npm |
+| 主仓库待发版本 | `1.4.0-rc.3`（发布中） | 内容与 `1.4.0-rc.2` 相同，仅换版本号：`1.4.0-rc.2` 已于 2026-12-09 被用户 unpublish，npm 不允许复用同名版本。本地打包 198,088 字节、SHA256 `a925d4e41dd5f1c8be52fc657d0bb9d8a048f69d60509163802a5640a7a633fa`；typecheck/build 退出码 0、269 项测试全绿 |
 | 分发渠道当前版本 | `1.3.1` | 从分支 `rc7-style2` 打标签，内容与 1.3.1-rc.8 相同，保留用户认可的 rc.3 外观 |
 | npm `latest` | `1.3.1` | 2026-12-11 20:35 UTC+8 在官方源确认，正式版发布不带 `--tag rc` |
 | npm `rc` | `1.4.0-rc.1` | 2026-12-13 16:21 UTC+8 在官方源确认；CI 运行 `49086017311` 的 validate 与 publish 都是 success；`npm view dsh-session-status-marker@1.4.0-rc.1` 返回 version 1.4.0-rc.1、dist.shasum 25e57de1c1852d9d51d8e5235e63d5f1aaefbedf（CI 打包产物，与本地 160,850 字节 tgz 的字节数不同属正常，CI 独立跑 pnpm pack） |
